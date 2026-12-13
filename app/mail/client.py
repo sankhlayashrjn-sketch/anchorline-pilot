@@ -14,7 +14,7 @@ class MailUnavailable(RuntimeError):
     pass
 
 
-SECRET_MARKERS = ("APCA-", "AIza", "ALPACA_API", "GEMINI_API_KEY", "MAIL_PASSWORD")
+SECRET_MARKERS = ("APCA-", "AIza", "AQ.", "ALPACA_API", "GEMINI_API_KEY", "MAIL_PASSWORD")
 
 
 def scrub(text: str) -> str:

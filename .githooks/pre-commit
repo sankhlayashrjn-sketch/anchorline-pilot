@@ -1,6 +1,6 @@
 #!/bin/sh
 # Secret scan before every commit: install with  git config core.hooksPath .githooks
-if git diff --cached -U0 | grep -nE "(sk-ant-[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{30,}|npg_[A-Za-z0-9]{8,}|PK[A-Z0-9]{16,}|postgresql://[^ ]*:[^@ ]+@)"; then
+if git diff --cached -U0 | grep -nE "(sk-ant-[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{30,}|AQ\.[A-Za-z0-9_-]{30,}|npg_[A-Za-z0-9]{8,}|PK[A-Z0-9]{16,}|postgresql://[^ ]*:[^@ ]+@)"; then
   echo "Possible secret in staged changes; commit blocked." >&2
   exit 1
 fi
