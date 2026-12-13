@@ -71,7 +71,7 @@ class Settings:
         self.alpaca_key = env("ALPACA_API_KEY_ID")
         self.alpaca_secret = env("ALPACA_API_SECRET_KEY")
         self.alpaca_base_url = env("ALPACA_BASE_URL", ALPACA_PAPER_URL)
-        self.anthropic_key = env("ANTHROPIC_API_KEY")
+        self.gemini_key = env("GEMINI_API_KEY") or env("GOOGLE_API_KEY")
         self.llm_model = env("LLM_MODEL", self.llm["model"])
         self.llm_daily_cap = float(env("LLM_DAILY_CAP_USD", str(self.llm["daily_spend_cap_usd"])))
         self.smtp_host = env("SMTP_HOST", "smtp.gmail.com")

@@ -68,7 +68,7 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 - **Family share** (dashboard `/family/demo`): the brief does not define it. One illustrative family owns 7% of
   the pooled portfolio (≈ 1/14). Labelled "Illustrative" everywhere.
 - **Running cost**: LLM cost is measured per call from token usage; hosting is an estimate ($0.25/day); data is free.
-- **LLM**: `claude-opus-5-5` at low effort with structured outputs, capped at $3/day (configurable). If the cap is hit,
+- **LLM**: Google `gemini-3.8-flash` (low thinking level, temperature 0) with JSON-schema structured output validated by Pydantic, capped at $3/day (configurable). If the cap is hit,
   analysis stops and the report says so. A refusal or malformed output means no trade.
 - **Kill switch**: `TRADING_ENABLED=false` (env) or rule `trading_enabled=false` stops new orders; reports and exits continue.
   It auto-trips if cash ever goes negative and clears at end of day once cash is positive.

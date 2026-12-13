@@ -45,7 +45,7 @@ deterministic `client_order_id`.
 | Folder | Role |
 |---|---|
 | `app/sources` | EDGAR, Alpaca news, wires, general RSS, macro; visible-text extraction |
-| `app/analysis` | Claude structured extraction (events, rule changes), cost tracking, daily cap |
+| `app/analysis` | Gemini Flash structured extraction (events, rule changes), cost tracking, daily cap |
 | `app/risk` | All guardrails as pure functions; versioned rule set with hard bounds |
 | `app/broker` | Alpaca paper client (paper-only), market calendar / trading-day counting |
 | `app/engine` | Analysis runs, order execution, stops/exits, reconciliation, scheduler, alerts |
@@ -92,7 +92,7 @@ Defaults and reasoning: [DECISIONS.md](DECISIONS.md). Timeline: [PLAN.md](PLAN.m
 
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # (bin/ on macOS/Linux)
-cp .env.example .env        # fill in paper keys, mailbox, Anthropic key
+cp .env.example .env        # fill in paper keys, mailbox, Gemini key
 cd web && npm ci && npm run build && cd ..
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```

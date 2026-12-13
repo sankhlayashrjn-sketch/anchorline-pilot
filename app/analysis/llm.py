@@ -115,7 +115,8 @@ def spent_today() -> float:
 
 def _record(purpose: str, model: str, usage) -> float:
     s = settings()
-    i, o = getattr(usage, "input_tokens", 0) or 0, getattr(usage, "output_tokens", 0) or 0
+    i = getattr(usage, "prompt_token_count", 0) or 0
+    o = (getattr(usage, "candidates_token_count", 0) or 0) + (getattr(usage, "thoughts_token_count", 0) or 0)
     cost = i / 1e6 * s.llm["price_in_per_mtok"] + o / 1e6 * s.llm["price_out_per_mtok"]
     with engine().begin() as c:
         c.execute(insert(llm_calls).values(at=utcnow(), date_et=today_et().isoformat(), purpose=purpose,
@@ -125,26 +126,39 @@ def _record(purpose: str, model: str, usage) -> float:
 
 def _client():
     s = settings()
-    if not s.anthropic_key:
-        raise LLMUnavailable("ANTHROPIC_API_KEY not set")
-    import anthropic
-    return anthropic.Anthropic(api_key=s.anthropic_key, max_retries=2, timeout=90)
+    if not s.gemini_key:
+        raise LLMUnavailable("GEMINI_API_KEY not set")
+    from google import genai
+    from google.genai import types
+    return genai.Client(api_key=s.gemini_key, http_options=types.HttpOptions(timeout=90_000))
 
 
-def _parse(purpose: str, system: str, content: str, schema):
+def _generate(purpose: str, system: str, content: str, schema=None, max_tokens: int = 4000):
+    from google.genai import types
     s = settings()
     if spent_today() >= s.llm_daily_cap:
         raise LLMUnavailable(f"daily LLM cap ${s.llm_daily_cap:.2f} reached")
-    client = _client()
-    resp = client.messages.parse(
-        model=s.llm_model, max_tokens=4000, system=system,
-        messages=[{"role": "user", "content": content}],
-        output_format=schema, output_config={"effort": s.llm.get("effort", "low")},
-    )
-    _record(purpose, s.llm_model, resp.usage)
-    if resp.stop_reason == "refusal" or resp.parsed_output is None:
-        raise LLMUnavailable(f"model returned no valid output ({resp.stop_reason})")
-    return resp.parsed_output
+    cfg = dict(system_instruction=system, max_output_tokens=max_tokens, temperature=0,
+               thinking_config=types.ThinkingConfig(thinking_level=s.llm.get("thinking_level", "low")))
+    if schema is not None:
+        cfg.update(response_mime_type="application/json", response_json_schema=schema.model_json_schema())
+    client = _client()  # keep a reference: the SDK closes its HTTP client when the Client is garbage-collected
+    try:
+        resp = client.models.generate_content(model=s.llm_model, contents=content,
+                                              config=types.GenerateContentConfig(**cfg))
+    finally:
+        client.close()
+    _record(purpose, s.llm_model, resp.usage_metadata)
+    return resp
+
+
+def _parse(purpose: str, system: str, content: str, schema):
+    """Structured output; anything that does not validate against the schema means no action (G9)."""
+    resp = _generate(purpose, system, content, schema)
+    text = resp.text or ""
+    if not text:
+        raise LLMUnavailable("model returned no output (blocked or empty)")
+    return schema.model_validate_json(text)
 
 
 def extract_event(item: dict, article_text: str) -> EventExtraction:
@@ -165,17 +179,10 @@ def extract_rule_change(subject: str, body: str) -> RuleChangeExtraction:
 
 def write_narrative(facts: str) -> str:
     """Short weekly narrative for Mr Anand from our own numbers (no external text)."""
-    s = settings()
     try:
-        if spent_today() >= s.llm_daily_cap:
-            raise LLMUnavailable("cap")
-        client = _client()
-        resp = client.messages.create(
-            model=s.llm_model, max_tokens=2000, output_config={"effort": "low"},
-            system="Write a calm 3-4 sentence summary for a family-office owner. Plain words, no jargon, no advice. Use only the facts given.",
-            messages=[{"role": "user", "content": facts}])
-        _record("narrative", s.llm_model, resp.usage)
-        return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
+        resp = _generate("narrative", "Write a calm 3-4 sentence summary for a family-office owner. Plain words, "
+                                      "no jargon, no advice. Use only the facts given.", facts, max_tokens=2000)
+        return (resp.text or "").strip()
     except Exception as e:
         log_event("error", f"Narrative LLM unavailable: {type(e).__name__}", level="warn")
         return ""

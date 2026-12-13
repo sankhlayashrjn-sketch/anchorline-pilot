@@ -14,13 +14,13 @@ class MailUnavailable(RuntimeError):
     pass
 
 
-SECRET_MARKERS = ("APCA-", "sk-ant-", "ALPACA_API", "ANTHROPIC_API_KEY", "MAIL_PASSWORD")
+SECRET_MARKERS = ("APCA-", "AIza", "ALPACA_API", "GEMINI_API_KEY", "MAIL_PASSWORD")
 
 
 def scrub(text: str) -> str:
     """G26: last-line defence, never send a configured secret value."""
     s = settings()
-    for v in (s.alpaca_key, s.alpaca_secret, s.anthropic_key, s.mail_password, s.tick_token):
+    for v in (s.alpaca_key, s.alpaca_secret, s.gemini_key, s.mail_password, s.tick_token):
         if v and len(v) >= 6:
             text = text.replace(v, "[redacted]")
     return text

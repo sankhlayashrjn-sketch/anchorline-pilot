@@ -47,13 +47,13 @@ schedule:                       # US Eastern times; host runs in UTC, converted 
   entry_expiry_minutes: 10      # cancel unfilled entry orders after this
 
 llm:
-  model: "claude-opus-5-5"
-  effort: "low"
+  model: "gemini-3.8-flash"
+  thinking_level: "low"
   max_items_per_run: 30
   daily_spend_cap_usd: 3.0
   max_input_chars_per_item: 6000
-  price_in_per_mtok: 4.0
-  price_out_per_mtok: 20.0
+  price_in_per_mtok: 0.75       # Gemini 3.8 Flash, intro price through 31 Dec 2026
+  price_out_per_mtok: 3.75      # output incl. thinking tokens
 
 costs:
   hosting_usd_per_day: 0.25     # estimate, shown on dashboard
