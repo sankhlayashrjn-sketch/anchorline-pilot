@@ -1,0 +1,7 @@
+.venv
+data
+tests
+web/node_modules
+.env
+*.pdf
+deploy

@@ -41,7 +41,7 @@ schedule:                       # US Eastern times; host runs in UTC, converted 
   pre_open_analysis_et: "08:00"
   report_et: "08:45"            # 19:15 IST in December (EST = UTC-5)
   intraday_analysis_et: ["10:30", "12:30", "14:00"]
-  time_exit_et: "15:45"         # minutes before close; adjusted for early closes
+  time_exit_et: "15:15"         # exits start 45 min before close (margin for late heartbeats); early closes handled
   eod_et: "16:15"
   inbox_poll_minutes: 5
   entry_expiry_minutes: 10      # cancel unfilled entry orders after this

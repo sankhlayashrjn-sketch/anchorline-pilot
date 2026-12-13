@@ -9,6 +9,7 @@ from pathlib import Path
 from sqlalchemy import (JSON, Boolean, Column, DateTime, Float, Integer, MetaData, String, Table,
                         Text, create_engine, insert, select, update)
 from sqlalchemy.engine import Engine
+from sqlalchemy.pool import NullPool
 from sqlalchemy.types import TypeDecorator
 
 
@@ -156,7 +157,9 @@ def engine() -> Engine:
             url = "postgresql+psycopg://" + url[len("postgresql://"):]
         if url.startswith("sqlite:///"):
             Path(url[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
-        _engine = create_engine(url, pool_pre_ping=True, future=True)
+        import os
+        kw = {"poolclass": NullPool} if os.environ.get("VERCEL") else {"pool_pre_ping": True}
+        _engine = create_engine(url, future=True, **kw)
         md.create_all(_engine)
     return _engine
 

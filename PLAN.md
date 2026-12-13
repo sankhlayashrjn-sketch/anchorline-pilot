@@ -28,6 +28,6 @@ plus a three-view dashboard. Safety and a working live link beat breadth.
 | 09:35–15:00 | 20:05–01:30 | execute approved proposals with live checks (entries) |
 | 10:30, 12:30, 14:00 | 21:00, 23:00, 00:30 | intraday analysis runs |
 | every 2 min while open | | monitor: fills, stops, take-profit, cap trims, reconciliation |
-| 15:45 (early close −15 min) | 02:15 | forced time exits for positions at their deadline |
+| 15:15 (early close −15 min) | 01:45 | forced time exits for positions at their deadline |
 | 16:15 | 02:45 | end of day: reconcile, snapshot, expire proposals, learning already applied per close |
 | 18 Dec 16:30 | 19 Dec 03:00 | final wrap-up report |

@@ -111,9 +111,12 @@ python -m app.cli tick           # one scheduler tick
 
 ## Deploy
 
-Docker image (`Dockerfile`) builds the SPA and runs uvicorn. Set the env vars from `.env.example` on the
-host (`DATABASE_URL` → Neon Postgres). `render.yaml` describes a Render web service; any always-on host
-works. Set the repo variable `APP_URL` and secret `TICK_TOKEN` to enable the heartbeat workflow.
+**Vercel (production):** `vercel.json` builds the SPA into `web/dist` and serves the FastAPI app as one Python
+function (`api/index.py`). Set the env vars from `.env.example` in the Vercel project (`DATABASE_URL` → Neon
+Postgres, plus `CRON_SECRET`/`TICK_TOKEN`). The scheduler is driven by `.github/workflows/heartbeat.yml` (every
+5 minutes; set repo variable `APP_URL` and secret `TICK_TOKEN`) with Vercel Cron as a backup.
+
+**Always-on hosts:** the `Dockerfile` runs uvicorn with the in-process scheduler; `render.yaml` describes a Render service.
 
 ## Known limitations
 

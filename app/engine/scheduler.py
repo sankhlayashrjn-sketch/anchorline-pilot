@@ -52,11 +52,25 @@ def _due(key: str, minutes: int) -> bool:
 
 
 def tick() -> dict:
+    """One tick at a time across all processes/instances: thread lock + Postgres advisory lock."""
     if not _lock.acquire(blocking=False):
         return {"skipped": "tick already running"}
+    from sqlalchemy import text
+    from ..db import engine
+    conn = None
     try:
+        if engine().dialect.name == "postgresql":
+            conn = engine().connect()
+            if not conn.execute(text("select pg_try_advisory_lock(770101)")).scalar():
+                return {"skipped": "tick running elsewhere"}
         return _tick()
     finally:
+        if conn is not None:
+            try:
+                conn.execute(text("select pg_advisory_unlock(770101)"))
+                conn.close()
+            except Exception:
+                pass
         _lock.release()
 
 
@@ -88,21 +102,12 @@ def _tick() -> dict:
     sch = s.schedule
 
     if is_day and in_window:
-        if sch["pre_open_analysis_et"] <= hhmm < "09:30":
-            from .analysis import analyse
-            k = f"pre_open:{d}"
-            if run_once(k, "analysis", lambda: analyse(k, b)) is not None:
-                done.append(k)
-        if sch["report_et"] <= hhmm < "16:00":
-            from ..reports.daily import send_daily
-            if run_once(f"report:{d}", "report", lambda: send_daily(b, f"report:{d}"), retry_on_error=False) is not None:
-                done.append("report")
-        for t in sch["intraday_analysis_et"]:
-            if t <= hhmm < "15:00":
-                from .analysis import analyse
-                k = f"intraday:{d}:{t}"
-                if run_once(k, "analysis", lambda k=k: analyse(k, b)) is not None:
-                    done.append(k)
+        import os
+        import time as _t
+        from .analysis import analyse
+        from ..reports.daily import send_daily
+        deadline = _t.monotonic() + float(os.environ.get("TICK_BUDGET_S", "240"))
+        # 1) Positions first: fills, stops, exits are the time-critical part.
         try:
             clk = b.clock()
         except BrokerError:
@@ -112,12 +117,32 @@ def _tick() -> dict:
                 trading.monitor(b, market_open=True)
                 done.append("monitor")
             trading.execute_approved(b)
+        # 2) Report before the open, every pilot day (quiet days too).
+        if sch["report_et"] <= hhmm < "16:00":
+            if run_once(f"report:{d}", "report", lambda: send_daily(b, f"report:{d}"), retry_on_error=False) is not None:
+                done.append("report")
         if sch["eod_et"] <= hhmm < "20:00":
             if run_once(f"eod:{d}", "eod", lambda: eod(b)) is not None:
                 done.append("eod")
         if d == end and "16:30" <= hhmm < "20:00":
-            from ..reports.daily import send_daily
             run_once("final_report", "report", lambda: send_daily(b, "final_report"), retry_on_error=False)
+        # 3) News: gather at scheduled times, then work the backlog within the time budget.
+        if sch["pre_open_analysis_et"] <= hhmm < "15:00":
+            slots = [("pre_open", sch["pre_open_analysis_et"], "09:30")] + [
+                (f"intraday:{t}", t, "15:00") for t in sch["intraday_analysis_et"]]
+            gathered = False
+            for name, lo, hi in slots:
+                if lo <= hhmm < hi and not gathered:
+                    k = f"{name}:{d}"
+                    if run_once(k, "analysis", lambda k=k: analyse(k, b, deadline)) is not None:
+                        done.append(k)
+                        gathered = True
+            if not gathered and deadline - _t.monotonic() > 90:
+                res = analyse(f"backlog:{d}", b, deadline, do_gather=False)
+                if res.get("shortlisted"):
+                    done.append("backlog")
+            if clk.get("is_open"):
+                trading.execute_approved(b)  # act on anything just approved
     elif d > end:
         # After the pilot: keep reconciling in case anything is left (should be nothing).
         if _due("post_pilot_monitor", 60):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import os
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,7 +29,7 @@ async def lifespan(app: FastAPI):
     from .trust.scores import ensure_sources
     active(); ensure_sources()
     s = settings()
-    if s.enable_scheduler:
+    if s.enable_scheduler and not os.environ.get("VERCEL"):  # serverless: ticks come from cron/heartbeat
         from apscheduler.schedulers.background import BackgroundScheduler
         from .engine.scheduler import tick
         _scheduler = BackgroundScheduler(timezone="UTC")
@@ -60,11 +61,13 @@ def health():
 
 
 @app.api_route("/api/tick", methods=["GET", "POST"])
-def external_tick(x_tick_token: str | None = Header(None), token: str | None = None):
-    """External heartbeat (keeps a sleeping host awake and triggers due jobs). Optional shared token."""
+def external_tick(x_tick_token: str | None = Header(None), authorization: str | None = Header(None),
+                  token: str | None = None):
+    """External heartbeat (GitHub Actions / Vercel Cron) that triggers due jobs. Requires a shared token if set."""
     s = settings()
-    supplied = x_tick_token or token or ""
-    if s.tick_token and not hmac.compare_digest(supplied, s.tick_token):
+    supplied = x_tick_token or token or (authorization or "").removeprefix("Bearer ").strip()
+    valid = [v for v in (s.tick_token, os.environ.get("CRON_SECRET")) if v]
+    if valid and not any(hmac.compare_digest(supplied, v) for v in valid):
         raise HTTPException(401, "bad token")
     from .engine.scheduler import tick
     return tick()

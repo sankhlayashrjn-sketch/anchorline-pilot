@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "cd web && npm ci && npm run build",
+  "outputDirectory": "web/dist",
+  "installCommand": "echo skip",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "includeFiles": "{app/**,config.yaml}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/health", "destination": "/api/index" },
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/tick", "schedule": "5 13 * * 1-5" },
+    { "path": "/api/tick", "schedule": "50 13 * * 1-5" },
+    { "path": "/api/tick", "schedule": "20 20 * * 1-5" },
+    { "path": "/api/tick", "schedule": "20 21 * * 1-5" }
+  ]
+}

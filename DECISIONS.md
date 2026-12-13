@@ -26,8 +26,8 @@ and for rules, by authenticated email within hard bounds in `app/config.py`).
 ## Holding period and counting
 
 - **"Sold within 3 trading days"**: the entry day counts as day 1, so a Monday entry must be sold by the close of Wednesday. Trading days come from Alpaca's market calendar (weekends/holidays/early closes handled). The default *planned* exit is the close of day 2 (configurable, `planned_hold_days`), which recycles capital; the hard limit is day 3.
-- **Forced exits** run from 15:45 ET (15 minutes before an early close) on the deadline day, regardless of thesis.
-- **Late-window entries**: no position may be held past the pilot end (Fri 18 Dec). A Thursday entry is sold Friday; a Friday entry is sold by Friday 15:45 ET. Entries stop at 15:00 ET each day.
+- **Forced exits** run from 15:15 ET (15 minutes before an early close), leaving 45 minutes of margin on the deadline day, regardless of thesis.
+- **Late-window entries**: no position may be held past the pilot end (Fri 18 Dec). A Thursday entry is sold Friday; a Friday entry is sold by Friday 15:15–16:00 ET. Entries stop at 15:00 ET each day.
 - **Completed trade** = one full round trip (buy filled, then sold). Only closed trades count toward the 20. The system never forces trades to hit 20; quiet days are allowed and reported with the reason.
 
 ## Sources and trust
@@ -73,5 +73,9 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 - **Kill switch**: `TRADING_ENABLED=false` (env) or rule `trading_enabled=false` stops new orders; reports and exits continue.
   It auto-trips if cash ever goes negative and clears at end of day once cash is positive.
 - **Orphan positions** (held at Alpaca but not in the ledger): alert email, then sold at the next time-exit window since they have no news reason.
-- **Hosting**: Neon Postgres for state (survives restarts); an always-on web service runs the scheduler, and an external
-  heartbeat calls `/api/tick` every few minutes so a host that sleeps wakes up. Jobs are keyed by date, so catch-up is safe.
+- **Hosting**: Vercel (serverless Python function for the API + static SPA) and Neon Postgres for all state. Serverless has
+  no always-on process, so the scheduler is driven from outside: a GitHub Actions heartbeat calls `/api/tick` every 5
+  minutes, and Vercel Cron calls it at the critical times each weekday as a backup (Hobby cron fires once a day per job,
+  within the hour). Each tick has a 240 s budget; news analysis continues across ticks from a backlog. A Postgres advisory
+  lock ensures only one tick runs at a time. Jobs are keyed by date, so late or duplicate ticks are safe. Time exits start
+  at 15:15 ET so a late heartbeat still has 45 minutes to sell before the close.
