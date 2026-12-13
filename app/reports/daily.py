@@ -4,7 +4,7 @@ from __future__ import annotations
 import html as H
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 
 from ..clock import IST, now_et, now_utc, today_et
 from ..config import settings
@@ -43,7 +43,8 @@ def build(b, report_date: date | None = None) -> dict:
     pos_by = {x["symbol"]: x for x in positions}
     planned = [x for x in S.proposals_on(d.isoformat()) if x["status"] == "approved"]
     with engine().begin() as c:
-        mail_rows = [dict(r) for r in c.execute(select(emails).where(emails.c.reported == False)  # noqa: E712
+        mail_rows = [dict(r) for r in c.execute(select(emails).where(emails.c.reported == False,  # noqa: E712
+                                                                     func.lower(emails.c.from_addr) == s.assessor_email.lower())
                                                 .order_by(emails.c.id)).mappings()]
         tl = [dict(r) for r in c.execute(select(trust_log).order_by(trust_log.c.id)).mappings()
               if r["at"].astimezone(timezone.utc) >= since]

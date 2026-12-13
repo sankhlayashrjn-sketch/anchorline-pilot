@@ -55,7 +55,9 @@ def send(to: str, subject: str, text: str, html: str | None = None, in_reply_to:
 
 
 def fetch_unseen(limit: int = 30) -> list[bytes]:
-    """Returns raw RFC822 bytes of unseen messages and marks them seen. Dedup by Message-ID happens in the DB."""
+    """Raw RFC822 bytes of unseen messages FROM THE ASSESSOR ADDRESS only, marked seen.
+    The mailbox may be a personal inbox: no other message is opened, stored or marked read.
+    Sender authentication (SPF/DKIM/DMARC) is still checked on every message fetched (G23)."""
     s = settings()
     if not (s.mail_user and s.mail_password):
         raise MailUnavailable("mail credentials not configured")
@@ -63,7 +65,7 @@ def fetch_unseen(limit: int = 30) -> list[bytes]:
     with imaplib.IMAP4_SSL(s.imap_host, 993, timeout=30) as im:
         im.login(s.mail_user, s.mail_password)
         im.select("INBOX")
-        typ, data = im.search(None, "UNSEEN")
+        typ, data = im.search(None, "UNSEEN", "FROM", f'"{s.assessor_email}"')
         ids = (data[0].split() if data and data[0] else [])[-limit:]
         for i in ids:
             typ, msgdata = im.fetch(i, "(RFC822)")

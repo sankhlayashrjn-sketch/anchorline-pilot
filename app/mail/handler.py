@@ -12,7 +12,6 @@ from ..risk import rules as R
 from . import client
 from .parse import body_text, fallback_rule_parse, from_address, is_verified_assessor, parse_bytes, received_at
 
-NO_REPLY_HINTS = ("no-reply", "noreply", "mailer-daemon", "postmaster", "notifications@", "bounce")
 
 
 def _store(msg: Message, verified: bool, classification: str, action: str, detail: str, body: str) -> int:
@@ -87,13 +86,7 @@ def handle_message(msg: Message) -> dict:
         eid = _store(msg, False, "external", "logged",
                      f"Not acted on: {why}. Logged and listed in the next report.", body)
         log_event("email", f"Email from {sender} logged, not acted on ({why})")
-        own = sender.lower() == (s.mail_user or "").lower()
-        if not own and not any(h in sender.lower() for h in NO_REPLY_HINTS) and "authentication failed" not in why \
-                and sender != s.assessor_email:
-            _reply(msg, "Thank you for your message. This mailbox belongs to an automated pilot system. "
-                        "Your email has been received and logged for the investment team. It has not changed "
-                        "how the system operates.\n\nAnchorline Pilot")
-            _set(eid, action="replied")
+        # No auto-reply: the mailbox can be a personal inbox, and a spoofed sender must not get a response either.
         return {"verified": False, "why": why, "id": eid}
 
     # Verified assessor email.

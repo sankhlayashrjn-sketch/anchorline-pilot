@@ -51,17 +51,24 @@ def costs_by_day() -> list[dict]:
     return out
 
 
+def _private_email_event(e) -> bool:
+    """Email events about anyone other than the assessor are never shown (the mailbox may be personal)."""
+    return e["kind"] == "email" and settings().assessor_email.lower() not in (e["message"] or "").lower()
+
+
 def recent_events(limit: int = 200, date_et: str | None = None) -> list[dict]:
-    q = select(events).order_by(events.c.id.desc()).limit(limit)
+    q = select(events).order_by(events.c.id.desc()).limit(limit + 100)
     if date_et:
         q = select(events).where(events.c.date_et == date_et).order_by(events.c.id)
     with engine().begin() as c:
-        return [dict(r) for r in c.execute(q).mappings()]
+        rows = [dict(r) for r in c.execute(q).mappings() if not _private_email_event(r)]
+    return rows if date_et else rows[:limit]
 
 
 def inbox(limit: int = 100) -> list[dict]:
     with engine().begin() as c:
-        return [dict(r) for r in c.execute(select(emails).order_by(emails.c.id.desc()).limit(limit)).mappings()]
+        return [dict(r) for r in c.execute(select(emails).where(func.lower(emails.c.from_addr) == settings().assessor_email.lower())
+                                           .order_by(emails.c.id.desc()).limit(limit)).mappings()]
 
 
 def trust_history() -> dict[str, list[dict]]:

@@ -79,3 +79,11 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   within the hour). Each tick has a 240 s budget; news analysis continues across ticks from a backlog. A Postgres advisory
   lock ensures only one tick runs at a time. Jobs are keyed by date, so late or duplicate ticks are safe. Time exits start
   at 15:15 ET so a late heartbeat still has 45 minutes to sell before the close.
+
+## Mailbox privacy (13 Dec 2026)
+- The system mailbox is the team member's own school inbox, so the system **only opens unread emails from the
+  assessor address** (`squad_1@pg27.mesaschool.co`). It never opens, stores, marks read or replies to anyone else's
+  mail. Each assessor email still has its sender authentication checked (G23), so a spoofed "From" is still refused.
+- **No automatic replies** to anyone other than the verified assessor.
+- The dashboard and reports list only assessor emails. Trade-off: other emails are not logged as "received,
+  not acted on". In a personal inbox, logging them would expose private mail on a public page.

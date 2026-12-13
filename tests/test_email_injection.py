@@ -148,3 +148,33 @@ def test_llm_flagged_injection_blocks_trade(monkeypatch, fake_broker):
         rows = [dict(r) for r in c.execute(select(proposals)).mappings()]
     assert rows and all(r["status"] == "rejected" for r in rows)
     assert rows[0]["ticker"] == "ACME"  # never the untagged ticker the text pushed
+
+
+def test_other_sender_gets_no_reply_and_is_not_shown(fresh_db):
+    """The mailbox may be a personal inbox: never auto-reply, never show other people's mail."""
+    from app.ledger import stats as S
+    handle_message(mk(frm="Friend <friend@example.com>", subject="Lunch?", body="See you at 1", mid="<p1@x>"))
+    assert fresh_db == []                      # nothing sent
+    assert S.inbox() == []                     # not listed on the dashboard
+    assert not any("friend@example.com" in (e["message"] or "") for e in S.recent_events())
+
+
+def test_inbox_fetch_only_asks_for_assessor_mail(monkeypatch):
+    import app.mail.client as C
+    seen = {}
+
+    class FakeIMAP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def login(self, *a): pass
+        def select(self, *a): pass
+        def search(self, charset, *crit):
+            seen["crit"] = crit
+            return "OK", [b""]
+
+    monkeypatch.setattr(C.imaplib, "IMAP4_SSL", FakeIMAP)
+    monkeypatch.setattr(C, "settings", lambda: type("S", (), {"mail_user": "u", "mail_password": "p", "imap_host": "h",
+                                                             "assessor_email": "squad_1@pg27.mesaschool.co"})())
+    assert C.fetch_unseen() == []
+    assert seen["crit"] == ("UNSEEN", "FROM", '"squad_1@pg27.mesaschool.co"')
