@@ -14,4 +14,9 @@ jobs:
     timeout-minutes: 6
     if: ${{ vars.APP_URL != '' }}
     steps:
-      - run: curl -sS -m 300 -H "X-Tick-Token: ${{ secrets.TICK_TOKEN }}" "${{ vars.APP_URL }}/api/tick"
+      - name: Call /api/tick
+        env:
+          TICK_TOKEN: ${{ secrets.TICK_TOKEN }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          curl -sS -m 300 -H "X-Tick-Token: $TICK_TOKEN" "$APP_URL/api/tick"
