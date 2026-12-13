@@ -53,7 +53,9 @@ def costs_by_day() -> list[dict]:
 
 def _private_email_event(e) -> bool:
     """Email events about anyone other than the assessor are never shown (the mailbox may be personal)."""
-    return e["kind"] == "email" and settings().assessor_email.lower() not in (e["message"] or "").lower()
+    msg = (e["message"] or "").lower()
+    about_mail = e["kind"] == "email" or msg.startswith("reply to ")
+    return about_mail and settings().assessor_email.lower() not in msg
 
 
 def recent_events(limit: int = 200, date_et: str | None = None) -> list[dict]:
