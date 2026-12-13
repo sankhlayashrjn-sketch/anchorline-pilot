@@ -1,0 +1,17 @@
+# Drives the system: calls /api/tick every 5 minutes; each tick runs whatever is due (inbox, news, orders, exits, report).
+# Needs repository variable APP_URL and secret TICK_TOKEN. Jobs are keyed by date, so late or extra ticks are harmless.
+name: heartbeat
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: heartbeat
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    if: ${{ vars.APP_URL != '' }}
+    steps:
+      - run: curl -sS -m 300 -H "X-Tick-Token: ${{ secrets.TICK_TOKEN }}" "${{ vars.APP_URL }}/api/tick"
