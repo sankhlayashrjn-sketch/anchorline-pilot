@@ -87,3 +87,6 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 - **No automatic replies** to anyone other than the verified assessor.
 - The dashboard and reports list only assessor emails. Trade-off: other emails are not logged as "received,
   not acted on". In a personal inbox, logging them would expose private mail on a public page.
+- **Outgoing mail is off by default** (`MAIL_SEND_ENABLED=false`). Even when it is on, mail goes only to addresses
+  in `MAIL_ALLOWED_RECIPIENTS`. Anything else is refused before SMTP is touched. Reports are still built and
+  stored, and shown in the database and on the dashboard, but they are emailed only after the owner turns sending on.

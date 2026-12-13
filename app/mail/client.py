@@ -14,7 +14,11 @@ class MailUnavailable(RuntimeError):
     pass
 
 
-SECRET_MARKERS = ("APCA-", "AIza", "AQ.", "ALPACA_API", "GEMINI_API_KEY", "MAIL_PASSWORD")
+class SendingBlocked(MailUnavailable):
+    """Outgoing mail is off, or the recipient is not on the owner's approved list."""
+
+
+SECRET_MARKERS = ("APCA-", "AIza", "AQ.", "ALPACA_API", "GEMINI_API_KEY", "MAIL_APP_PASSWORD")
 
 
 def scrub(text: str) -> str:
@@ -28,6 +32,11 @@ def scrub(text: str) -> str:
 
 def send(to: str, subject: str, text: str, html: str | None = None, in_reply_to: str | None = None) -> str:
     s = settings()
+    # Hard gate: nothing leaves this mailbox unless the owner switched sending on AND approved the recipient.
+    if not s.mail_send_enabled:
+        raise SendingBlocked("sending is switched off (MAIL_SEND_ENABLED)")
+    if to.strip().lower() not in s.mail_allowed_recipients:
+        raise SendingBlocked("recipient is not on the approved list (MAIL_ALLOWED_RECIPIENTS)")
     if not (s.mail_user and s.mail_password):
         raise MailUnavailable("mail credentials not configured")
     msg = EmailMessage()

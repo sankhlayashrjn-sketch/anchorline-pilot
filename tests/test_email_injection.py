@@ -178,3 +178,22 @@ def test_inbox_fetch_only_asks_for_assessor_mail(monkeypatch):
                                                              "assessor_email": "squad_1@pg27.mesaschool.co"})())
     assert C.fetch_unseen() == []
     assert seen["crit"] == ("UNSEEN", "FROM", '"squad_1@pg27.mesaschool.co"')
+
+
+def test_send_is_blocked_by_default_and_outside_allowlist(monkeypatch):
+    """Nothing leaves the mailbox unless sending is on AND the recipient is approved; SMTP is never touched."""
+    import pytest
+    import app.mail.client as C
+    from importlib import reload
+    real_send = reload(C).send  # the un-mocked function
+    monkeypatch.setattr(C.smtplib, "SMTP_SSL", lambda *a, **k: (_ for _ in ()).throw(AssertionError("SMTP used")))
+    base = {"mail_user": "u@x", "mail_password": "p", "smtp_host": "h", "smtp_port": 465,
+            "alpaca_key": "", "alpaca_secret": "", "gemini_key": "", "tick_token": ""}
+    off = type("S", (), {**base, "mail_send_enabled": False, "mail_allowed_recipients": {"squad_1@pg27.mesaschool.co"}})()
+    monkeypatch.setattr(C, "settings", lambda: off)
+    with pytest.raises(C.SendingBlocked):
+        real_send("squad_1@pg27.mesaschool.co", "s", "t")
+    on = type("S", (), {**base, "mail_send_enabled": True, "mail_allowed_recipients": {"squad_1@pg27.mesaschool.co"}})()
+    monkeypatch.setattr(C, "settings", lambda: on)
+    with pytest.raises(C.SendingBlocked):
+        real_send("someone.else@example.com", "s", "t")

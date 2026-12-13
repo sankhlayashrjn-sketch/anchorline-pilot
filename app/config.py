@@ -79,6 +79,9 @@ class Settings:
         self.imap_host = env("IMAP_HOST", "imap.gmail.com")
         self.mail_user = env("MAIL_ADDRESS")
         self.mail_password = env("MAIL_APP_PASSWORD")
+        # Outgoing mail is OFF unless explicitly switched on, and only to addresses listed here (comma-separated).
+        self.mail_send_enabled = env("MAIL_SEND_ENABLED", "false").lower() == "true"
+        self.mail_allowed_recipients = {a.strip().lower() for a in env("MAIL_ALLOWED_RECIPIENTS", "").split(",") if a.strip()}
         self.report_to = env("REPORT_TO", self.pilot["report_to"])
         self.assessor_email = self.pilot["assessor_email"].lower()
         self.sec_user_agent = env("SEC_USER_AGENT", f"AnchorlinePilot research bot {self.mail_user or 'contact@example.com'}")

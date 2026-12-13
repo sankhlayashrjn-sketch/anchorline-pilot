@@ -2,8 +2,9 @@ import os
 from datetime import datetime, timezone
 
 os.environ["GEMINI_API_KEY"] = ""      # tests never call the real LLM
-os.environ["MAIL_USER"] = ""
-os.environ["MAIL_PASSWORD"] = ""
+os.environ["MAIL_ADDRESS"] = ""
+os.environ["MAIL_APP_PASSWORD"] = ""
+os.environ["MAIL_SEND_ENABLED"] = "false"
 
 import pytest
 from sqlalchemy import create_engine
