@@ -18,7 +18,7 @@ export default defineConfig({
         manualChunks: {
           react: ["react", "react-dom", "react-router-dom"],
           charts: ["recharts"],
-          ui: ["@radix-ui/react-dialog", "@radix-ui/react-hover-card", "@radix-ui/react-tooltip", "cmdk", "framer-motion", "@tanstack/react-query"],
+          ui: ["@radix-ui/react-dialog", "@radix-ui/react-tooltip", "framer-motion", "@tanstack/react-query"],
         },
       },
     },

@@ -29,7 +29,7 @@ export default function KarthikPage() {
   const q = useDashboard();
   const [sp, setSp] = useSearchParams();
   const tradeId = Number(sp.get("trade")) || null;
-  const d = q.data?.data;
+  const d = q.data;
   const trade = useMemo(() => d?.trades.find((t) => t.id === tradeId) ?? null, [d, tradeId]);
 
   const openTrade = (id: number) => { const n = new URLSearchParams(sp); n.set("trade", String(id)); setSp(n); };

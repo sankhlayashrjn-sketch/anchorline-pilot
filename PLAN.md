@@ -14,8 +14,8 @@ plus a three-view dashboard. Safety and a working live link beat breadth.
 | 5 | Execution: entries, GTC stops, time/TP/stop exits, reconciliation | fake-broker tests: idempotent entry, stop attached, day-N exit, stop-out learning |
 | 6 | Email: IMAP poll, sender verification, rule parser, replies | spoof/hidden/quoted/unsafe tests pass; genuine change applied |
 | 7 | Daily report (HTML + text), quiet-day wording | report tests pass; real email received |
-| 8 | Dashboard (React) – three views, demo mode | screenshots of all views, desktop + phone, light + dark |
-| 9 | Deploy (Neon Postgres + always-on web host + external heartbeat) | public URL opens; restart keeps state; scheduler resumes |
+| 8 | Dashboard (React) – three views | screenshots of all views, desktop + phone, light + dark |
+| 9 | Deploy (Vercel + Neon Postgres + GitHub heartbeat) | public URL opens; state in Postgres; ticks run on schedule |
 | 10 | Dry run with paper keys: place and cancel a tiny order | order visible in Alpaca paper, then cancelled |
 
 ## Daily timeline (US Eastern; IST = ET + 10:30 in December)

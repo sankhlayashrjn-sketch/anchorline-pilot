@@ -37,8 +37,8 @@ flowchart LR
   DB[(Postgres / SQLite)] --- API[FastAPI /api] --- UI[React dashboard]
 ```
 
-One service: FastAPI + in-process APScheduler (`tick()` every minute) + Postgres (Neon) + the built
-React SPA. An optional GitHub Actions heartbeat calls `/api/tick` every 5 minutes. Every job is keyed
+One Vercel deployment: the FastAPI app as a Python function + Postgres (Neon) + the built React SPA.
+A GitHub Actions heartbeat calls `/api/tick` every 5 minutes (Vercel Cron as backup); each tick runs whatever is due. Every job is keyed
 by date (`runs.run_key`), so restarts and duplicate fires never repeat work; every order has a
 deterministic `client_order_id`.
 
@@ -53,7 +53,7 @@ deterministic `client_order_id`.
 | `app/mail` | SMTP/IMAP, sender verification, quoted/hidden-text stripping, rule-change handling |
 | `app/reports` | Daily HTML + plain-text email |
 | `app/ledger` | Read models for reports and dashboard |
-| `app/web` | Dashboard API and demo data |
+| `app/web` | Dashboard API |
 | `web/` | React + Vite + TypeScript dashboard (three views) |
 
 ## Guardrails
@@ -61,7 +61,7 @@ deterministic `client_order_id`.
 | # | Guardrail | Where |
 |---|---|---|
 | G1 | Paper endpoint only, checked at startup and on every call; account number must start `PA`; test fails if a live URL appears in code | `broker/alpaca.py`, `tests/test_paper_only.py` |
-| G2 | Secrets only from env; `.env` ignored; pre-commit + CI secret scan | `config.py`, `.githooks/pre-commit`, `.github/workflows/ci.yml` |
+| G2 | Secrets only from env; `.env` ignored; pre-commit secret scan | `config.py`, `.githooks/pre-commit` |
 | G3 | Kill switch: `TRADING_ENABLED` env, rule `trading_enabled`, auto-trip on negative cash | `engine/trading.py` |
 | G4 | Max 10% per stock (entries ≤ 8%), counts holdings + pending orders; over-cap positions sold | `risk/guards.py` |
 | G5 | Cash ≥ 10% of equity from live `cash` (never margin) incl. pending buys | `risk/guards.py` |
@@ -86,7 +86,7 @@ deterministic `client_order_id`.
 | G26 | Outgoing mail scrubbed of any configured secret; API never returns secrets | `mail/client.py` |
 | G27 | Bounded trust (0.2–1.0) with prior and 6-trade smoother, logged per closed trade | `trust/scores.py` |
 
-Defaults and reasoning: [DECISIONS.md](DECISIONS.md). Timeline: [PLAN.md](PLAN.md). Dashboard design: [DESIGN.md](DESIGN.md). API: [docs/API.md](docs/API.md).
+Defaults and reasoning: [DECISIONS.md](DECISIONS.md). Timeline: [PLAN.md](PLAN.md). Dashboard design: [DESIGN.md](DESIGN.md).
 
 ## Run locally
 
@@ -97,7 +97,7 @@ cd web && npm ci && npm run build && cd ..
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
-Open http://localhost:8000 (add `?demo=1` for demo data). Tests: `python -m pytest -q`.
+Open http://localhost:8000. Run `python -m app.cli tick` to trigger due jobs locally. Tests: `python -m pytest -q`.
 
 Useful commands:
 
@@ -115,8 +115,6 @@ python -m app.cli tick           # one scheduler tick
 function (`api/index.py`). Set the env vars from `.env.example` in the Vercel project (`DATABASE_URL` → Neon
 Postgres, plus `CRON_SECRET`/`TICK_TOKEN`). The scheduler is driven by `.github/workflows/heartbeat.yml` (every
 5 minutes; set repo variable `APP_URL` and secret `TICK_TOKEN`) with Vercel Cron as a backup.
-
-**Always-on hosts:** the `Dockerfile` runs uvicorn with the in-process scheduler; `render.yaml` describes a Render service.
 
 ## Known limitations
 

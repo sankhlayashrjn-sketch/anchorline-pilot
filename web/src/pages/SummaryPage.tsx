@@ -10,7 +10,7 @@ import { Sparkline } from "../components/Sparkline";
 export default function SummaryPage() {
   const q = useSummary();
   const { tz } = usePrefs();
-  const d = q.data?.data;
+  const d = q.data;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageStatus q={q} />
@@ -23,7 +23,7 @@ export default function SummaryPage() {
               <div>
                 <p className="text-sm font-medium text-muted">Anchorline Capital · News-Driven Pilot</p>
                 <h1 className="mt-0.5 text-lg font-semibold">Pilot summary for Mr Anand</h1>
-                <p className="text-xs text-muted">{fmtPlainDate(d.meta.pilot.start)} – {fmtPlainDate(d.meta.pilot.end)} · as of {fmtDateTime(d.meta.as_of, tz)}{d.meta.demo && " · demo data"}</p>
+                <p className="text-xs text-muted">{fmtPlainDate(d.meta.pilot.start)} – {fmtPlainDate(d.meta.pilot.end)} · as of {fmtDateTime(d.meta.as_of, tz)}</p>
               </div>
               <Button className="no-print" onClick={() => window.print()}><Printer className="h-4 w-4" aria-hidden />Print</Button>
             </div>

@@ -1,7 +1,7 @@
 // Verbatim from docs/API.md (exported for use across the app).
 export type Level = "ok" | "warn" | "breach";
 
-export interface Meta { demo: boolean; as_of: string; pilot: { start: string; end: string; day_index: number | null; days_total: number } }
+export interface Meta { as_of: string; pilot: { start: string; end: string; day_index: number | null; days_total: number } }
 
 export interface Market { is_open: boolean; next_open: string | null; next_close: string | null }
 

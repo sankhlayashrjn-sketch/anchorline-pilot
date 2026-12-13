@@ -10,7 +10,7 @@ open lists and tables instead of card mosaics.
 References (patterns only — no layouts, assets or branding copied):
 - Mercury — "financial state first, controls second"; dense tables kept scannable through typography.
 - Stripe Dashboard — hero metric + chart pairing, restrained chart chrome, drawers for detail.
-- Linear — command palette (Ctrl/Cmd+K), keyboard-first navigation, quiet chrome.
+- Linear — quiet chrome, dense but calm tables.
 - Vercel — "last updated" / live status indicators, minimal monochrome surfaces.
 - Robinhood / Alpaca — equity curve vs a baseline, buy/sell markers on the line.
 - shadcn/ui + Tremor — component vocabulary (card, badge, sheet, dialog, tracker/meter, sparkline).
@@ -54,11 +54,11 @@ Radii: controls 8px, cards 12px, pills full. Shadows: hairline border + 1px soft
 - Single y-axis only; tooltips + tables give the accessible view.
 
 ## Component inventory
-AppShell (header: brand, role switcher, ⌘K, timezone IST/ET, market countdown, theme toggle, demo toggle,
-last-updated) · DemoBanner · AlertBanner · Card / Section header · Button / IconButton · Badge (status, tier) ·
+AppShell (header: brand, role switcher, timezone IST/ET, market countdown, theme toggle,
+last-updated) · AlertBanner · Card / Section header · Button / IconButton · Badge (status, tier) ·
 Delta (sign + ▲/▼ + colour) · Money · ProgressRing · Meter (guardrail gauge) · Sparkline · Skeleton ·
-EmptyState / ErrorState (retry) · Sheet (trade drawer) · Dialog (explain day) · HoverCard (ticker) ·
-CommandPalette · DataTable (sort, filter, search, CSV) · Timeline.
+EmptyState / ErrorState (retry) · Sheet (trade drawer) · Dialog (explain day) ·
+DataTable (sort, filter, search, CSV) · Timeline.
 
 ## Views
 - `/` Karthik — full operator picture.

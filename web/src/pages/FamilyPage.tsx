@@ -8,7 +8,7 @@ import { EquityChart } from "../features/EquityChart";
 
 export default function FamilyPage() {
   const q = useFamily();
-  const d = q.data?.data;
+  const d = q.data;
   const maxAbs = d ? Math.max(1, ...d.contributions.map((c) => Math.abs(c.amount))) : 1;
 
   return (

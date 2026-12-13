@@ -4,7 +4,6 @@ import type { Gauge, Guardrails as G } from "../types";
 import { fmtPlainDate, money, sMoney, sPct } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Card, CardHeader, Delta, EmptyState, LEVEL, LevelBadge } from "../components/ui";
-import { TickerHover } from "../components/TickerHover";
 
 const FILL: Record<Gauge["level"], string> = { ok: "bg-[var(--s-ok)]", warn: "bg-[var(--s-warn)]", breach: "bg-[var(--s-breach)]" };
 const TRACK: Record<Gauge["level"], string> = { ok: "bg-pos-soft", warn: "bg-warn-soft", breach: "bg-neg-soft" };
@@ -65,7 +64,7 @@ export function GuardrailPanel({ g, onTrade }: { g: G; onTrade: (id: number) => 
                 <li key={p.ticker}>
                   <button onClick={() => p.trade_id && onTrade(p.trade_id)} disabled={!p.trade_id}
                     className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-ctl border border-line px-3 py-2.5 text-left hover:bg-sunken/60">
-                    <span className="w-14"><TickerHover ticker={p.ticker} className="font-semibold" /><span className="block text-2xs text-muted tnum">{p.weight_pct.toFixed(1)}%</span></span>
+                    <span className="w-14"><span className="font-semibold">{p.ticker}</span><span className="block text-2xs text-muted tnum">{p.weight_pct.toFixed(1)}%</span></span>
                     <span className="min-w-0">
                       <span className="flex gap-1" aria-hidden>
                         {Array.from({ length: Math.max(total, 1) }, (_, i) => (

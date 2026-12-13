@@ -1,8 +1,0 @@
-.env
-.venv
-data
-web/node_modules
-web/dist
-.git
-tests
-__pycache__

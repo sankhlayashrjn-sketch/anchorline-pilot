@@ -1,7 +1,6 @@
 import os
 from datetime import datetime, timezone
 
-os.environ["ENABLE_SCHEDULER"] = "false"
 os.environ["GEMINI_API_KEY"] = ""      # tests never call the real LLM
 os.environ["MAIL_USER"] = ""
 os.environ["MAIL_PASSWORD"] = ""

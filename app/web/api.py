@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 
 from ..clock import now_utc, today_et
 from ..config import settings
@@ -12,7 +12,6 @@ from ..db import kv_get
 from ..ledger import stats as S
 from ..risk import rules as R
 from ..trust import scores as T
-from . import demo
 
 router = APIRouter()
 _cache: dict[str, tuple[float, object]] = {}
@@ -43,12 +42,12 @@ def _broker_state() -> dict:
         return {"ok": False, "error": type(e).__name__, "acct": None, "positions": [], "clock": {}, "ph": {}}
 
 
-def meta(is_demo: bool) -> dict:
+def meta() -> dict:
     s = settings()
     start, end = date.fromisoformat(s.pilot["start"]), date.fromisoformat(s.pilot["end"])
     d = today_et()
     idx = ((d - start).days + 1) if start <= d <= end else None
-    return {"demo": is_demo, "as_of": now_utc().isoformat(),
+    return {"as_of": now_utc().isoformat(),
             "pilot": {"start": s.pilot["start"], "end": s.pilot["end"], "day_index": idx, "days_total": 5}}
 
 
@@ -153,7 +152,7 @@ def build_dashboard() -> dict:
     hist_rules = R.history()
     act = R.active()
     return {
-        "meta": meta(False),
+        "meta": meta(),
         "market": {"is_open": bool(st["clock"].get("is_open")), "next_open": st["clock"].get("next_open"),
                    "next_close": st["clock"].get("next_close")},
         "alerts": alerts,
@@ -232,9 +231,7 @@ def build_summary(dash: dict) -> dict:
              f"of 20. Win rate {h['win_rate_pct']}. Best {best['ticker'] if best else 'n/a'} {best['return_pct'] if best else ''}%. "
              f"Worst {worst['ticker'] if worst else 'n/a'} {worst['return_pct'] if worst else ''}%. Risk: {risk['label']}.")
     narrative = kv_get("narrative_cache", {}).get(facts) if isinstance(kv_get("narrative_cache"), dict) else None
-    if dash["meta"]["demo"]:
-        narrative = ""
-    elif narrative is None:
+    if narrative is None:
         from ..analysis.llm import write_narrative
         narrative = write_narrative(facts) if closed else ""
         from ..db import kv_set
@@ -249,36 +246,34 @@ def build_summary(dash: dict) -> dict:
             "worst_trade": tj(worst), "risk": risk, "narrative": narrative, "equity_curve": dash["equity_curve"]}
 
 
-def _dash(is_demo: bool) -> dict:
-    return demo.dashboard() if is_demo else cached("dash", 20, build_dashboard)
+def _dash() -> dict:
+    return cached("dash", 20, build_dashboard)
 
 
 @router.get("/api/dashboard")
-def dashboard(demo_: int = Query(0, alias="demo")):
-    return _dash(bool(demo_))
+def dashboard():
+    return _dash()
 
 
 @router.get("/api/family/{family_id}")
-def family(family_id: str, demo_: int = Query(0, alias="demo")):
+def family(family_id: str):
     if family_id != settings().family["id"]:
         raise HTTPException(404, "Unknown family")
-    return build_family(_dash(bool(demo_)))
+    return build_family(_dash())
 
 
 @router.get("/api/summary")
-def summary(demo_: int = Query(0, alias="demo")):
-    d = _dash(bool(demo_))
-    return cached(f"summary{demo_}", 60, lambda: build_summary(d))
+def summary():
+    d = _dash()
+    return cached("summary", 60, lambda: build_summary(d))
 
 
 @router.get("/api/explain/{day}")
-def explain(day: str, demo_: int = Query(0, alias="demo")):
+def explain(day: str):
     try:
         date.fromisoformat(day)
     except ValueError:
         raise HTTPException(400, "date must be YYYY-MM-DD")
-    if demo_:
-        return demo.explain(day)
     items = S.recent_events(date_et=day)
     props = S.proposals_on(day)
     return {"date": day,

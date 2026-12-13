@@ -12,7 +12,7 @@ const KINDS = ["run_start", "considered", "skipped", "proposal", "order", "fill"
 function ExplainDialog({ date, onClose }: { date: string | null; onClose: () => void }) {
   const q = useExplain(date);
   const { tz } = usePrefs();
-  const d = q.data?.data;
+  const d = q.data;
   const executed = d?.proposals.filter((p) => p.reject_reasons.length === 0) ?? [];
   const rejected = d?.proposals.filter((p) => p.reject_reasons.length > 0) ?? [];
   return (

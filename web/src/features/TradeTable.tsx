@@ -4,7 +4,6 @@ import type { Trade } from "../types";
 import { eventLabel, label, price, sMoney, sPct } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Badge, Button, Card, CardHeader, Delta, EmptyState } from "../components/ui";
-import { TickerHover } from "../components/TickerHover";
 
 type Key = "id" | "ticker" | "qty" | "entry_price" | "exit_price" | "pnl" | "return_pct" | "hold_days" | "status";
 const COLS: { key: Key; label: string; num?: boolean }[] = [
@@ -121,7 +120,7 @@ export function TradeTable({ trades, onOpen }: { trades: Trade[]; onOpen: (id: n
                   className="cursor-pointer border-t border-line transition-colors hover:bg-sunken/60 focus-visible:bg-sunken focus-visible:outline-none">
                   <td className="whitespace-nowrap py-2.5 pl-4 pr-3 sm:pl-6">
                     <div className="flex items-center gap-2">
-                      <TickerHover ticker={t.ticker} />
+                      <span>{t.ticker}</span>
                       <span className="text-xs text-subtle">{eventLabel(t.event_type)}</span>
                     </div>
                   </td>

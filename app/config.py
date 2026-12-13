@@ -85,7 +85,6 @@ class Settings:
         self.trading_enabled_env = env("TRADING_ENABLED", "true").lower() == "true"
         self.dry_run = env("DRY_RUN", "false").lower() == "true"
         self.tick_token = env("TICK_TOKEN")  # optional shared secret for external pinger
-        self.enable_scheduler = env("ENABLE_SCHEDULER", "true").lower() == "true"
 
 
 @lru_cache
