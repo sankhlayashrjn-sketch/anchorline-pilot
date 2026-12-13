@@ -4,7 +4,7 @@
 |---|---|
 | Live system + dashboard | https://anchorline-pilot-kappa.vercel.app (`/` Karthik, `/family/demo` family, `/summary` Mr Anand, `/health`) |
 | GitHub repository | https://github.com/sankhlayashrjn-sketch/anchorline-pilot |
-| System email (sends and reads) | yash_sankhla@pg27.mesaschool.co |
+| System email (sends and reads) | _to be set_ |
 | Reports sent to | squad_1@pg27.mesaschool.co |
 
 ## Sharing the Alpaca paper key pair
