@@ -13,3 +13,6 @@ web/dist/
 *.log
 .claude/
 *.pdf
+
+.vercel
+.env*

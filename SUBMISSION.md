@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Live system + dashboard | _to be filled after deploy_ (`/` Karthik, `/family/demo` family, `/summary` Mr Anand, `/health`) |
+| Live system + dashboard | https://anchorline-pilot-kappa.vercel.app (`/` Karthik, `/family/demo` family, `/summary` Mr Anand, `/health`) |
 | GitHub repository | https://github.com/sankhlayashrjn-sketch/anchorline-pilot |
 | System email (sends and reads) | _the Gmail/Workspace address configured as `MAIL_USER`_ |
 | Reports sent to | squad_1@pg27.mesaschool.co |
