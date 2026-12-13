@@ -1,0 +1,77 @@
+# DECISIONS
+
+Assumptions and choices the brief leaves open. Each is conservative and configurable (`config.yaml`,
+and for rules, by authenticated email within hard bounds in `app/config.py`).
+
+## Trading rules
+
+| Decision | Value | Why |
+|---|---|---|
+| Per-stock hard cap | 10% (brief) | Brief. Entries sized to max 8% so price drift does not breach 10%. Any position above the cap is sold in full on the next monitor pass (the simplest, safest "trim"). |
+| Cash floor | 10% of equity, checked against live `cash` (not margin buying power) before every order, counting pending buys | "Never run out of cash"; margin is never used. |
+| Gross exposure cap | 80% | Leaves room for the floor and for gaps. |
+| Max open positions | 10 | Diversification; 10 × 8% = 80%. |
+| Stop-loss | 5% below fill, GTC stop order placed right after the fill; re-placed if missing | One bad decision costs ≤ ~0.4% of the portfolio (8% × 5%), gaps aside. An email cannot remove it (bounds 1–10%). |
+| Take-profit | +6% | Locks in a news move and frees capital for more trades. |
+| Daily drawdown halt | −3% vs previous close | Stops new entries for the rest of the day; exits continue. |
+| Confidence | LLM confidence × source trust ≥ 0.45 | A general-news item (trust 0.4) can never qualify alone. |
+| Position size | 3% at the threshold rising linearly to 8% at combined confidence 0.85 | Size follows conviction, never above the cap. |
+| Anti-chasing | Skip if price is > 8% above the price at news time (minute bar at publication, else prior close) | Avoids buying the top. |
+| Liquidity | Price ≥ $5, 20-day average dollar volume ≥ $20M, Alpaca `tradable`, `us_equity` | No penny stocks, no illiquid names. |
+| Long only | No shorting, margin, options or crypto | Brief's risk concern; also simpler to audit. |
+| Max new trades/day | 6 | Enough to reach 20 completed trades in 5 days without forcing them. |
+| Entry hours | 09:35–15:00 ET | Avoid the opening auction and leave time to exit the same day if needed. |
+| Order type | Marketable limit (ask + 0.3%, day). Exits: limit at bid − 0.3% × attempt; 4th attempt market (liquid names only) + alert email | G17: never blind market orders on entry. |
+
+## Holding period and counting
+
+- **"Sold within 3 trading days"**: the entry day counts as day 1, so a Monday entry must be sold by the close of Wednesday. Trading days come from Alpaca's market calendar (weekends/holidays/early closes handled). The default *planned* exit is the close of day 2 (configurable, `planned_hold_days`), which recycles capital; the hard limit is day 3.
+- **Forced exits** run from 15:45 ET (15 minutes before an early close) on the deadline day, regardless of thesis.
+- **Late-window entries**: no position may be held past the pilot end (Fri 18 Dec). A Thursday entry is sold Friday; a Friday entry is sold by Friday 15:45 ET. Entries stop at 15:00 ET each day.
+- **Completed trade** = one full round trip (buy filled, then sold). Only closed trades count toward the 20. The system never forces trades to hit 20; quiet days are allowed and reported with the reason.
+
+## Sources and trust
+
+| Source | Tier | Prior trust | Notes |
+|---|---|---|---|
+| SEC EDGAR 8-K (current filings feed) | official | 0.90 | Descriptive User-Agent as SEC requires; CIK → ticker via SEC's company_tickers.json. |
+| PR Newswire (all + earnings feeds) | wire | 0.75 | Company press releases; ticker from "(NYSE: XYZ)". |
+| Business Wire RSS | wire | 0.75 | Used if its feed returns items. |
+| Alpaca news API (Benzinga) | aggregator | 0.60 | Ticker-tagged. |
+| CNBC, MarketWatch RSS | general | 0.40 | Low trust; cannot clear the threshold alone. |
+| Fed / BLS / BEA | official | — | Macro context only, never a single-stock trigger. |
+
+GlobeNewswire answers HTTP 403 to automated readers, so it is not used: the system respects site blocks
+and never disguises itself as a browser.
+
+**Learning (G27)**: after each closed trade, reward = clip(0.5 + return / (2 × stop%), 0, 1); trust =
+clip((6 × prior + Σ reward) / (6 + n), 0.2, 1.0). Six pseudo-trades of prior mean one trade moves a
+score by at most about 0.07. Every update is logged with its reason and shown on the dashboard.
+
+**Grounding (G9)**: a trade needs a news URL that returns HTTP 200 to our honest bot User-Agent and whose
+visible text mentions the ticker or company. Sites that block bots therefore cannot trigger trades.
+
+## Email
+
+- Only `From: squad_1@pg27.mesaschool.co` (exactly one address, exact match) whose Authentication-Results
+  show SPF or DKIM pass (and no DMARC fail) can change rules. Without auth headers we accept on address alone.
+- Quoted replies, forwarded blocks and hidden HTML are removed before parsing. The LLM maps the email to
+  a fixed schema of rule keys; a deterministic regex parser is the fallback. Values are clamped to hard
+  bounds. Live trading, stop-loss removal, secrets, margin/shorting/options/crypto are always refused.
+- Ambiguous changes: the conservative reading is applied and a clarification is requested by reply.
+  "Close all positions" is honoured at the next market opportunity. "Pause trading" sets `trading_enabled=false`.
+- Non-assessor emails: logged, listed in the next report as "received, not acted on", and answered once with a
+  neutral acknowledgement (never to no-reply addresses or to mail that fails authentication).
+
+## Other assumptions
+
+- **Family share** (dashboard `/family/demo`): the brief does not define it. One illustrative family owns 7% of
+  the pooled portfolio (≈ 1/14). Labelled "Illustrative" everywhere.
+- **Running cost**: LLM cost is measured per call from token usage; hosting is an estimate ($0.25/day); data is free.
+- **LLM**: `claude-opus-5-5` at low effort with structured outputs, capped at $3/day (configurable). If the cap is hit,
+  analysis stops and the report says so. A refusal or malformed output means no trade.
+- **Kill switch**: `TRADING_ENABLED=false` (env) or rule `trading_enabled=false` stops new orders; reports and exits continue.
+  It auto-trips if cash ever goes negative and clears at end of day once cash is positive.
+- **Orphan positions** (held at Alpaca but not in the ledger): alert email, then sold at the next time-exit window since they have no news reason.
+- **Hosting**: Neon Postgres for state (survives restarts); an always-on web service runs the scheduler, and an external
+  heartbeat calls `/api/tick` every few minutes so a host that sleeps wakes up. Jobs are keyed by date, so catch-up is safe.

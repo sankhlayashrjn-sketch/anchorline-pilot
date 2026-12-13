@@ -1,0 +1,66 @@
+# Anchorline Capital — Pilot Dashboard Design
+
+## Direction: "Quiet ledger"
+A calm, premium, money-first interface. The portfolio is the hero; everything else is progressive
+disclosure (drawers, dialogs, hover cards). Neutral slate surfaces, one indigo accent for interaction,
+semantic green/red reserved for money direction and always paired with a sign and ▲/▼ icon.
+Typography carries hierarchy (not boxes or gradients): one hero number per view, hairline dividers,
+open lists and tables instead of card mosaics.
+
+References (patterns only — no layouts, assets or branding copied):
+- Mercury — "financial state first, controls second"; dense tables kept scannable through typography.
+- Stripe Dashboard — hero metric + chart pairing, restrained chart chrome, drawers for detail.
+- Linear — command palette (Ctrl/Cmd+K), keyboard-first navigation, quiet chrome.
+- Vercel — "last updated" / live status indicators, minimal monochrome surfaces.
+- Robinhood / Alpaca — equity curve vs a baseline, buy/sell markers on the line.
+- shadcn/ui + Tremor — component vocabulary (card, badge, sheet, dialog, tracker/meter, sparkline).
+
+## Palette
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| page | `#F6F7F9` | `#0B0D12` | app background |
+| surface | `#FFFFFF` | `#12151C` | cards, chart surface |
+| sunken | `#F1F3F6` | `#181C25` | table header, wells, skeletons |
+| line | `#E3E6EB` | `#262B36` | hairlines, borders |
+| ink | `#101828` | `#ECEEF2` | primary text |
+| muted | `#4B5565` | `#A9B0BD` | secondary text |
+| subtle | `#667085` | `#8B93A3` | tertiary text, axis ticks (≥4.5:1) |
+| accent | `#2F54C8` | `#8EA6FF` | links, focus ring, primary buttons |
+| pos | `#067647` | `#53C556` | gain text/icon |
+| neg | `#B42318` | `#F97066` | loss text/icon |
+| warn | `#8A5A00` | `#F5B83D` | warning text/icon |
+
+Status (guardrails, risk): ok = pos, warn = warn, breach = neg — always icon + word (OK / Watch / Breach).
+
+Chart series (dataviz reference palette, validated with `validate_palette.js --pairs all`, both modes PASS):
+- slot 1 blue `#257DE0` / `#338CED` — equity line, LLM cost, trust sparklines
+- slot 2 orange `#F47230` / `#E76624` — sell markers, data cost
+- slot 3 aqua `#00B894` / `#00A888` — buy markers, hosting cost
+Light orange/aqua are < 3:1 on white → relief: shapes (▲ buy / ▼ sell), legends, tooltips and table views.
+
+## Type scale (Inter Variable, tabular-nums on every money column)
+11 / 12 / 13 / 14 (body) / 16 / 18 / 22 / 28 / 48 (hero). Weights 400, 500, 600. Labels are sentence case.
+
+## Spacing & radii
+8-pt grid (4px half-step for tight inline gaps). Card padding 16 (mobile) / 24 (desktop); section gap 24.
+Radii: controls 8px, cards 12px, pills full. Shadows: hairline border + 1px soft shadow only; popovers get `pop`.
+
+## Chart rules (from the dataviz skill)
+- Lines 2px, round caps; area wash ~10%; markers ≥8px with 2px surface ring.
+- Bars ≤24px, 4px rounded data end, 2px surface gap between stacked segments.
+- Gridlines hairline solid, recessive; reference line ($100,000 baseline, daily cost cap) 1.5px dashed in secondary ink with name + value.
+- Legends for ≥2 series; text never uses series colours; crosshair tooltip on lines, per-mark tooltip on bars.
+- Single y-axis only; tooltips + tables give the accessible view.
+
+## Component inventory
+AppShell (header: brand, role switcher, ⌘K, timezone IST/ET, market countdown, theme toggle, demo toggle,
+last-updated) · DemoBanner · AlertBanner · Card / Section header · Button / IconButton · Badge (status, tier) ·
+Delta (sign + ▲/▼ + colour) · Money · ProgressRing · Meter (guardrail gauge) · Sparkline · Skeleton ·
+EmptyState / ErrorState (retry) · Sheet (trade drawer) · Dialog (explain day) · HoverCard (ticker) ·
+CommandPalette · DataTable (sort, filter, search, CSV) · Timeline.
+
+## Views
+- `/` Karthik — full operator picture.
+- `/family/demo` — illustrative client family, plain language, no guardrail jargon.
+- `/summary` — Mr Anand one-screen brief, prints on one A4 page.
