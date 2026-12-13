@@ -1,0 +1,65 @@
+# Anchorline pilot configuration. Defaults are conservative choices (see DECISIONS.md),
+# not values from the brief unless noted. An authenticated email from the assessor address
+# may change the "rules" section, but only within the hard bounds in app/config.py.
+
+pilot:
+  start: "2026-12-14"          # brief
+  end: "2026-12-18"            # brief
+  baseline: 100000             # brief
+  target_trades: 20            # brief
+  assessor_email: "squad_1@pg27.mesaschool.co"   # brief
+  report_to: "squad_1@pg27.mesaschool.co"        # brief
+
+rules:                          # active rule set v1 (email may change within hard bounds)
+  max_position_pct: 10.0        # brief: no stock > 10% of portfolio (hard cap)
+  entry_position_pct: 8.0       # max size at entry, leaves room for drift
+  min_entry_position_pct: 3.0   # smallest position we bother opening
+  cash_floor_pct: 10.0          # always keep >= 10% of equity in cash
+  max_gross_exposure_pct: 80.0
+  max_open_positions: 10
+  stop_loss_pct: 5.0            # protective stop below entry, always on
+  take_profit_pct: 6.0          # sell early when the news move has played out
+  max_hold_days: 3              # brief: sold within 3 trading days (entry day = day 1)
+  planned_hold_days: 2          # default exit at close of day 2 to recycle capital
+  daily_drawdown_halt_pct: 3.0  # halt new entries for the day
+  min_combined_confidence: 0.45 # llm confidence x source trust
+  max_new_trades_per_day: 6
+  anti_chase_pct: 8.0           # skip if price already moved > 8% since the news
+  min_price: 5.0
+  min_avg_dollar_volume: 20000000   # 20-day avg $ volume
+  news_max_age_hours: 24
+  stop_cooldown_days: 2
+  no_entries_after_et: "15:00"
+  no_entries_before_et: "09:35"
+  excluded_tickers: []
+  excluded_sectors: []
+  allowed_sectors: []           # empty = all
+  disabled_sources: []
+  trading_enabled: true
+
+schedule:                       # US Eastern times; host runs in UTC, converted with zoneinfo
+  pre_open_analysis_et: "08:00"
+  report_et: "08:45"            # 19:15 IST in December (EST = UTC-5)
+  intraday_analysis_et: ["10:30", "12:30", "14:00"]
+  time_exit_et: "15:45"         # minutes before close; adjusted for early closes
+  eod_et: "16:15"
+  inbox_poll_minutes: 5
+  entry_expiry_minutes: 10      # cancel unfilled entry orders after this
+
+llm:
+  model: "claude-opus-5-5"
+  effort: "low"
+  max_items_per_run: 30
+  daily_spend_cap_usd: 3.0
+  max_input_chars_per_item: 6000
+  price_in_per_mtok: 4.0
+  price_out_per_mtok: 20.0
+
+costs:
+  hosting_usd_per_day: 0.25     # estimate, shown on dashboard
+  data_usd_per_day: 0.0         # all sources are free
+
+family:
+  id: "demo"
+  name: "The Raman family (illustrative)"
+  share_pct: 7.0                # assumption: 1/14 of the pooled portfolio, rounded
