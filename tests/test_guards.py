@@ -198,3 +198,27 @@ def test_marketable_limit_never_market():
 
 def test_weekday_fallback():
     assert len(weekday_fallback_days(date(2026, 12, 14), date(2026, 12, 20))) == 5
+
+
+def test_test_cap_limits_order_to_100_dollars():
+    import app.risk.guards as G2
+    from app.config import settings
+    rules = {**settings().default_rules, "max_order_usd": 100}
+    book = G2.Book(equity=100_000, cash=100_000, last_equity=100_000)
+    qty, checks = G2.size_order(book, "ABC", 0.9, 23.40, rules)
+    assert qty == 4 and qty * 23.40 <= 100                      # 4 x $23.40 = $93.60
+    qty, checks = G2.size_order(book, "BIG", 0.9, 250.0, rules)
+    assert qty == 0                                             # one share is over the cap -> no trade
+    qty, _ = G2.size_order(book, "ABC", 0.9, 23.40, {**rules, "max_order_usd": 0})
+    assert qty * 23.40 > 1000                                   # no cap -> normal sizing
+
+
+def test_test_cap_only_applies_on_its_day(fresh_db):
+    from datetime import datetime, timezone
+    from app import clock
+    from app.engine import trading
+    trading.set_test_cap(100, "2026-12-14")
+    clock.set_now(datetime(2026, 12, 14, 16, 0, tzinfo=timezone.utc))
+    assert trading.test_cap() == 100
+    clock.set_now(datetime(2026, 12, 15, 16, 0, tzinfo=timezone.utc))
+    assert trading.test_cap() == 0

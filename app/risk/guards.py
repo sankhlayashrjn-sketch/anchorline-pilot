@@ -168,9 +168,16 @@ def size_order(book: Book, ticker: str, combined: float, limit_price: float, rul
     want = target_pct(combined, rules) / 100 * book.equity
     room, checks = headroom_notional(book, ticker, rules)
     notional = min(want, room)
+    cap = float(rules.get("max_order_usd") or 0)   # owner's test-run cap (0 = none); only ever makes orders smaller
+    if cap > 0:
+        notional = min(notional, cap)
     qty = int(math.floor(notional / limit_price)) if limit_price and limit_price > 0 else 0
-    min_notional = rules["min_entry_position_pct"] / 100 * book.equity * 0.5
+    # The usual minimum size does not apply under a test cap (a $100 order is deliberately tiny).
+    min_notional = 0 if cap > 0 else rules["min_entry_position_pct"] / 100 * book.equity * 0.5
     ok = qty > 0 and qty * limit_price >= min_notional
+    if cap > 0:
+        checks.append(Check("test_cap", qty * limit_price <= cap,
+                            f"test-run cap ${cap:,.0f} per order" + ("" if qty else f"; 1 share costs ${limit_price:,.2f}, over the cap")))
     checks.append(Check("position_size", ok, f"{qty} sh x ${limit_price:.2f} = ${qty * limit_price:,.0f} "
                                               f"({qty * limit_price / book.equity * 100:.2f}% of equity)"))
     return (qty if ok else 0), checks

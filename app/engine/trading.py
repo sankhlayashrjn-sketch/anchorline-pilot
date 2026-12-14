@@ -18,6 +18,18 @@ from ..trust import scores as T
 
 # --- state helpers -----------------------------------------------------------------------
 
+
+def test_cap() -> float:
+    """Owner's per-order dollar cap for a test run. Applies only on its US trading date, then switches itself off."""
+    c = kv_get("test_cap") or {}
+    return float(c.get("usd") or 0) if c.get("date_et") == today_et().isoformat() else 0.0
+
+
+def set_test_cap(usd: float, date_et: str) -> None:
+    kv_set("test_cap", {"usd": float(usd), "date_et": date_et, "set_at": utcnow().isoformat()})
+    log_event("rule_change", f"Test run: every new order on {date_et} (US date) is capped at ${usd:,.0f}; "
+                             f"the cap switches off automatically after that day")
+
 def book(b) -> G.Book:
     acct = b.account()
     pos = {p["symbol"]: float(p["market_value"]) for p in b.positions()}
@@ -167,6 +179,9 @@ def execute_approved(b) -> dict:
         ]
         if pr["source_key"] in p.get("disabled_sources", []):
             live.append(G.Check("source_enabled", False, "source disabled by active rules"))
+        tc = test_cap()
+        if tc:
+            p = {**p, "max_order_usd": tc}
         qty, size_checks = (G.size_order(bk, pr["ticker"], pr["combined"], limit, p) if limit else (0, [G.Check("price", False, "no live price")]))
         live += size_checks
         if qty:
