@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import type { Dashboard, DayExplain, FamilyView, MailUpdate, SettingsResponse, Summary, TradingUpdate } from "../types";
+import type { Dashboard, DayExplain, Family, FamilyInput, FamilyView, MailUpdate, SettingsResponse, Summary, TradingUpdate } from "../types";
 
 /** Error carrying the HTTP status and the API's `{detail}` message, when there is one. */
 export class ApiError extends Error {
@@ -36,7 +36,8 @@ function useApi<T>(path: string, enabled = true) {
   });
 }
 export const useDashboard = () => useApi<Dashboard>("/api/dashboard");
-export const useFamily = () => useApi<FamilyView>("/api/family/demo");
+export const useFamily = (id: string) => useApi<FamilyView>(`/api/family/${encodeURIComponent(id)}`);
+export const useFamilies = () => useApi<{ families: Pick<Family, "id" | "name" | "share_pct">[] }>("/api/families");
 export const useSummary = () => useApi<Summary>("/api/summary");
 export const useExplain = (date: string | null) => useApi<DayExplain>(`/api/explain/${date}`, !!date);
 
@@ -68,5 +69,14 @@ export function useUpdateTrading() {
     mutationFn: (patch: TradingUpdate) =>
       request<SettingsResponse>("/api/settings/trading", { method: "PUT", body: JSON.stringify(patch) }),
     onSuccess: (data) => qc.setQueryData(SETTINGS_KEY, data),
+  });
+}
+
+export function useUpdateFamilies() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (families: FamilyInput[]) =>
+      request<{ families: Family[] }>("/api/settings/families", { method: "PUT", body: JSON.stringify({ families }) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: SETTINGS_KEY }); qc.invalidateQueries({ queryKey: ["/api/families"] }); },
   });
 }

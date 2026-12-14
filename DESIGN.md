@@ -14,7 +14,7 @@ under `prefers-reduced-motion`.
 - Overview (Karthik): hero card (value, deltas, equity chart, KPI strip incl. a Guardrails tile that
   jumps to Risk) → Trades (table on desktop, tappable list on phone, CSV export) → one tabbed details
   area (Risk · Activity · Rules & inbox · Source trust · Costs, deep-linked with `?tab=`).
-- Family: value + chart + 3 facts, plain-language week, contributions; "illustrative" stated up top.
+- Family: family picker, value + chart + 3 facts, plain-language week, contributions.
 - Summary: one card, four tiles, short narrative, prints on one A4 page.
 - Settings (`/settings`): email only. Read-only mailbox status, sending switch (off by default; copy
   says nothing is emailed while off), recipient list. Editing is locked until the admin key is entered
@@ -87,7 +87,7 @@ DataTable (sort, filter, search, CSV) · Timeline.
 
 ## Views
 - `/` Karthik — full operator picture.
-- `/family/demo` — illustrative client family, plain language, no guardrail jargon.
+- `/family` (and `/family/<id>`, `/family/demo` = first family) — each client family's own share, plain language, no guardrail jargon. Families are managed in Settings.
 - `/summary` — Mr Anand one-screen brief, prints on one A4 page.
 - `/settings` — email settings (key-locked editing).
 

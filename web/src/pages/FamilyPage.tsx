@@ -1,21 +1,54 @@
-import { Info, Lock, PieChart } from "lucide-react";
-import { useFamily } from "../lib/api";
+import { useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChevronDown, Info, Lock, PieChart, Users } from "lucide-react";
+import { useFamilies, useFamily } from "../lib/api";
 import { fmtPlainDate, money, pct, pilotPhase, sMoney, sPct } from "../lib/format";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Card, CardHeader, Delta, EmptyState, ErrorState, Skeleton } from "../components/ui";
 import { EmptyChart, EquityChart } from "../features/EquityChart";
 
+const LAST = "al-last-family";
+
+function FamilyPicker({ current }: { current: string }) {
+  const list = useFamilies().data?.families ?? [];
+  const nav = useNavigate();
+  if (list.length < 2) return null;
+  return (
+    <label className="relative inline-flex items-center">
+      <span className="sr-only">Choose a family</span>
+      <select value={current} onChange={(e) => nav(`/family/${e.target.value}`)}
+        className="field h-10 min-w-[200px] appearance-none pr-9 text-sm font-medium">
+        {list.map((f) => <option key={f.id} value={f.id}>{f.name} · {f.share_pct}%</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted" aria-hidden />
+    </label>
+  );
+}
+
 export default function FamilyPage() {
-  const q = useFamily();
+  const { id: routeId } = useParams();
+  const families = useFamilies();
+  const list = families.data?.families ?? [];
+  // No id in the link: reopen the family viewed last, else the first one ("demo" = first, per the brief's link).
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(LAST); } catch { /* ignore */ }
+  const id = routeId ?? (stored && list.some((f) => f.id === stored) ? stored : "demo");
+  const q = useFamily(id);
   const d = q.data;
+  useEffect(() => { if (d) { try { localStorage.setItem(LAST, d.family.id); } catch { /* ignore */ } } }, [d]);
+  const none = families.isSuccess && list.length === 0;
   const maxAbs = d ? Math.max(1, ...d.contributions.map((c) => Math.abs(c.amount))) : 1;
   const before = d ? pilotPhase(d.meta) === "before" : false;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader q={q} eyebrow="Your family's share" title={d ? d.family.name : "Family view"}
-        right={d && <><Badge tone="warn"><Info className="h-3 w-3" aria-hidden />Illustrative example</Badge><Badge><Lock className="h-3 w-3" aria-hidden />Private to this family</Badge></>} />
-      {q.isPending ? (
+      <PageHeader q={none ? undefined : q} eyebrow="Your family's share" title={none ? "Family view" : d ? d.family.name : "Family view"}
+        right={d && !none && <><FamilyPicker current={d.family.id} /><Badge><Lock className="h-3 w-3" aria-hidden />Private to this family</Badge></>} />
+      {d?.family.members && !none && <p className="-mt-3 px-1 text-sm text-muted">{d.family.members}</p>}
+      {none ? (
+        <Card><EmptyState icon={Users} title="No families added yet"
+          body={<>Add each client family, with the amount it invested, in <Link to="/settings#families" className="font-medium text-accent hover:underline">Settings</Link>. Its share of the portfolio is worked out for you.</>} /></Card>
+      ) : q.isPending ? (
         <div className="space-y-6" aria-busy="true"><Card className="p-6"><Skeleton className="h-4 w-48" /><Skeleton className="mt-4 h-12 w-64" /><Skeleton className="mt-8 h-[220px]" /></Card><Card className="h-48 p-6"><Skeleton className="h-full" /></Card></div>
       ) : q.isError && !d ? <Card><ErrorState error={q.error} onRetry={() => q.refetch()} /></Card> : d ? (
         <div className="anim-rise space-y-6">
@@ -70,7 +103,7 @@ export default function FamilyPage() {
 
           <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span><span className="font-medium text-ink">Illustrative example.</span> {d.family.note} This is a paper-trading pilot: no real money is invested, and the figures show what a {pct(d.family.share_pct, 1)} share would look like.</span>
+            <span>{d.family.note} That is a {pct(d.family.share_pct, 1)} share. This is a paper-trading pilot: no real money is invested, and the figures show what that share would be worth.</span>
           </p>
         </div>
       ) : null}

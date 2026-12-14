@@ -65,8 +65,10 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 
 ## Other assumptions
 
-- **Family share** (dashboard `/family/demo`): the brief does not define it. One illustrative family owns 7% of
-  the pooled portfolio (≈ 1/14). Labelled "Illustrative" everywhere.
+- **Family share** (dashboard `/family`): client families are added in Settings with the amount each invested;
+  a family's share = amount / $100,000 pool (the total can't exceed the pool). The Family tab has a picker, each
+  family has its own link (`/family/<id>`), and the brief's `/family/demo` link opens the first family. This replaced
+  the earlier single illustrative family (owner request, 14 Dec 2026).
 - **Running cost**: LLM cost is measured per call from token usage; hosting is an estimate ($0.25/day); data is free.
 - **LLM**: Google `gemini-3.8-flash` (low thinking level, temperature 0) with JSON-schema structured output validated by Pydantic, capped at $3/day (configurable). If the cap is hit,
   analysis stops and the report says so. A refusal or malformed output means no trade.

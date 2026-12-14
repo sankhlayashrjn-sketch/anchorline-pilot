@@ -184,9 +184,8 @@ def build_dashboard() -> dict:
     }
 
 
-def build_family(dash: dict) -> dict:
-    s = settings()
-    share = s.family["share_pct"] / 100
+def build_family(dash: dict, fam: dict) -> dict:
+    share = fam["share_pct"] / 100
     eq = dash["account"]["equity"]
     base = dash["account"]["baseline"]
     contrib = []
@@ -205,9 +204,9 @@ def build_family(dash: dict) -> dict:
                f"No trades have completed yet. Your family's share of the pooled portfolio is ${eq * share:,.2f}. "
                "The system only buys when a specific, checkable piece of company news justifies it.")
     return {"meta": dash["meta"],
-            "family": {"id": s.family["id"], "name": s.family["name"], "share_pct": s.family["share_pct"], "illustrative": True,
-                       "note": "Illustrative: the brief does not define each family's share. We assume this family owns "
-                               f"{s.family['share_pct']}% of the pooled portfolio."},
+            "family": {"id": fam["id"], "name": fam["name"], "members": fam.get("members", ""),
+                       "share_pct": round(fam["share_pct"], 2), "illustrative": False,
+                       "note": f"Invested ${fam['invested']:,.0f} of the ${base:,.0f} pooled portfolio."},
             "value": round(eq * share, 2), "invested": round(base * share, 2), "gain": round(gain, 2),
             "gain_pct": round((eq / base - 1) * 100, 3),
             "equity_curve": [{"t": p["t"], "equity": round(p["equity"] * share, 2)} for p in dash["equity_curve"]],
@@ -255,11 +254,19 @@ def dashboard():
     return _dash()
 
 
+@router.get("/api/families")
+def families_list():
+    from .families import all_families
+    return {"families": [{"id": f["id"], "name": f["name"], "share_pct": round(f["share_pct"], 2)} for f in all_families()]}
+
+
 @router.get("/api/family/{family_id}")
 def family(family_id: str):
-    if family_id != settings().family["id"]:
-        raise HTTPException(404, "Unknown family")
-    return build_family(_dash())
+    from .families import find
+    fam = find(family_id)
+    if not fam:
+        raise HTTPException(404, "No family found. Add one in Settings." if family_id == "demo" else "Unknown family")
+    return build_family(_dash(), fam)
 
 
 @router.get("/api/summary")
@@ -303,6 +310,8 @@ def _settings_view(unlocked: bool) -> dict:
                      "recipients_masked": not unlocked, "assessor": s.assessor_email,
                      "instruction_senders": [show(r) for r in p["instruction_senders"]]},
             "trading": {"order_cap": get_test_cap(), "today_et": today_et().isoformat()},
+            "families": __import__("app.web.families", fromlist=["all_families"]).all_families(),
+            "baseline": s.pilot["baseline"],
             "unlocked": unlocked, "updated_at": p["updated_at"]}
 
 
@@ -345,3 +354,18 @@ def put_trading(body: TradingBody):
     set_test_cap(usd or None, today_et().isoformat() if body.scope == "today" else None)
     _cache.clear()
     return _settings_view(True)
+
+
+class FamiliesBody(BaseModel):
+    families: list[dict]
+
+
+@router.put("/api/settings/families")
+def put_families(body: FamiliesBody):
+    from .families import save
+    try:
+        fams = save(body.families)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _cache.clear()
+    return {"families": fams}

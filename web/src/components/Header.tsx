@@ -9,9 +9,9 @@ import { IconButton, Segmented, StatusDot } from "./ui";
 
 export const NAV = [
   { to: "/", label: "Overview", hint: "Karthik · full detail", Icon: LayoutDashboard },
-  { to: "/family/demo", label: "Family", hint: "Client family view", Icon: Users },
+  { to: "/family", label: "Family", hint: "Client family view", Icon: Users },
   { to: "/summary", label: "Summary", hint: "Mr Anand · one-page summary", Icon: FileText },
-  { to: "/settings", label: "Settings", hint: "Email settings", Icon: Settings },
+  { to: "/settings", label: "Settings", hint: "Budget, families and email", Icon: Settings },
 ] as const;
 
 export function useNow(ms = 1000) {

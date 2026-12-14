@@ -1,10 +1,10 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, CircleSlash, Mail, Mailbox, Pause, Play, Plus, Send, ShieldCheck, Wallet, X } from "lucide-react";
-import { useSettings, useUpdateMail, useUpdateTrading } from "../lib/api";
+import { CheckCircle2, CircleSlash, Mail, Pencil, Users, Mailbox, Pause, Play, Plus, Send, ShieldCheck, Wallet, X } from "lucide-react";
+import { useSettings, useUpdateFamilies, useUpdateMail, useUpdateTrading } from "../lib/api";
 import { fmtDateTime, fmtPlainDate, money } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
 import { cn } from "../lib/utils";
-import type { MailUpdate, SettingsResponse, TradingSettings, TradingUpdate } from "../types";
+import type { Family, FamilyInput, MailUpdate, SettingsResponse, TradingSettings, TradingUpdate } from "../types";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, ErrorState, errorText, IconButton, Modal, Segmented, Skeleton, StatusDot, Switch } from "../components/ui";
@@ -206,6 +206,109 @@ function SendersSection({ assessor, senders, unlocked, saving, onSave }: { asses
   );
 }
 
+
+/* ---------- client families ---------- */
+
+function FamiliesSection({ families, baseline, onSave, saving }: { families: Family[]; baseline: number; saving: boolean; onSave: (list: FamilyInput[], title: string, after?: () => void) => void }) {
+  const [editing, setEditing] = useState<string | null>(null);   // family id, "new", or null
+  const [name, setName] = useState("");
+  const [members, setMembers] = useState("");
+  const [amount, setAmount] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [removing, setRemoving] = useState<Family | null>(null);
+  const id = useId();
+  const used = families.filter((f) => f.id !== editing).reduce((a, f) => a + f.invested, 0);
+  const left = baseline - used;
+  const n = Number(amount);
+  const err = !name.trim() ? "Enter the family's name."
+    : !amount.trim() || !Number.isFinite(n) || n <= 0 ? "Enter the amount this family invested."
+    : n > left + 0.01 ? `Only ${money(left)} of the ${money(baseline)} pool is left.` : null;
+  const open = (f?: Family) => {
+    setEditing(f ? f.id : "new"); setName(f?.name ?? ""); setMembers(f?.members ?? "");
+    setAmount(f ? String(f.invested) : ""); setTouched(false);
+  };
+  const close = () => { setEditing(null); setTouched(false); };
+  const toInput = (f: Family): FamilyInput => ({ id: f.id, name: f.name, members: f.members, invested: f.invested });
+  const submit = (e: FormEvent) => {
+    e.preventDefault(); setTouched(true);
+    if (err) return;
+    const item: FamilyInput = { name: name.trim(), members: members.trim(), invested: n };
+    const list = editing === "new" ? [...families.map(toInput), item]
+      : families.map((f) => (f.id === editing ? { ...item, id: f.id } : toInput(f)));
+    onSave(list, editing === "new" ? `${item.name} added` : `${item.name} updated`, close);
+  };
+  const allocated = families.reduce((a, f) => a + f.invested, 0);
+
+  const form = (
+    <form noValidate onSubmit={submit} className="border-t border-line bg-sunken/40 px-4 py-4 sm:px-6">
+      <div className="grid gap-3 sm:grid-cols-[1.3fr_1fr]">
+        <div>
+          <label htmlFor={`${id}-n`} className="text-sm font-medium">Family name</label>
+          <input id={`${id}-n`} className="field mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mehta family" maxLength={80} autoFocus disabled={saving} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-a`} className="text-sm font-medium">Amount invested</label>
+          <div className="relative mt-1.5">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">$</span>
+            <input id={`${id}-a`} inputMode="decimal" className="field pl-7 tnum" value={amount} disabled={saving}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="10000" />
+          </div>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor={`${id}-m`} className="text-sm font-medium">Members <span className="font-normal text-muted">(optional)</span></label>
+          <input id={`${id}-m`} className="field mt-1.5" value={members} onChange={(e) => setMembers(e.target.value)} placeholder="e.g. Ravi and Asha Mehta" maxLength={200} disabled={saving} />
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className={cn("text-xs", touched && err ? "text-neg" : "text-muted")} role={touched && err ? "alert" : undefined}>
+          {touched && err ? err : n > 0 && Number.isFinite(n) ? `Share of the portfolio: ${(n / baseline * 100).toFixed(2)}%` : `${money(left)} of the pool is unallocated.`}
+        </p>
+        <div className="flex gap-2">
+          <Button type="button" onClick={close} disabled={saving}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={saving}>{editing === "new" ? <><Plus className="h-4 w-4" aria-hidden />Add family</> : "Save changes"}</Button>
+        </div>
+      </div>
+    </form>
+  );
+
+  return (
+    <Section id="fam-title" icon={Users} title={<span id="families">Client families</span>}
+      desc="Each family's view shows its own share of the pooled portfolio, worked out from the amount it invested."
+      right={<span className="text-xs tnum text-muted">{money(allocated).replace(/\.\d+$/, "")} of {money(baseline).replace(/\.\d+$/, "")}</span>}>
+      {families.length === 0 && editing !== "new" ? (
+        <div className="border-t border-line"><EmptyState className="py-8" icon={Users} title="No families yet" body="Add a family to give it its own view under the Family tab." /></div>
+      ) : (
+        <ul className="divide-y divide-line border-t border-line" aria-label="Client families">
+          {families.map((f) => editing === f.id ? <li key={f.id}>{form}</li> : (
+            <li key={f.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold uppercase text-accent" aria-hidden>{f.name[0]}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{f.name}</span>
+                <span className="block truncate text-xs text-muted">{money(f.invested).replace(/\.00$/, "")} · {f.share_pct.toFixed(2)}% share{f.members ? ` · ${f.members}` : ""}</span>
+              </span>
+              <IconButton label={`Edit ${f.name}`} onClick={() => open(f)} disabled={saving || editing !== null}><Pencil className="h-4 w-4" aria-hidden /></IconButton>
+              <IconButton label={`Remove ${f.name}`} onClick={() => setRemoving(f)} disabled={saving || editing !== null} className="hover:bg-neg-soft hover:text-neg"><X className="h-4 w-4" aria-hidden /></IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing === "new" ? form : editing === null && (
+        <div className="border-t border-line px-4 py-3 sm:px-6">
+          <Button onClick={() => open()} disabled={saving || left <= 0}><Plus className="h-4 w-4" aria-hidden />Add a family</Button>
+        </div>
+      )}
+      <Modal open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} className="max-w-md" title={`Remove ${removing?.name ?? "this family"}?`}
+        desc="Its view will no longer be available. Trading is not affected."
+        footer={<>
+          <Button onClick={() => setRemoving(null)} disabled={saving}>Keep</Button>
+          <Button variant="primary" loading={saving} onClick={() => removing && onSave(families.filter((f) => f.id !== removing.id).map(toInput), `${removing.name} removed`, () => setRemoving(null))}>Remove family</Button>
+        </>}>
+        <p className="text-sm text-muted">You can add it again at any time.</p>
+      </Modal>
+    </Section>
+  );
+}
+
 /* ---------- page ---------- */
 
 export default function SettingsPage() {
@@ -214,6 +317,7 @@ export default function SettingsPage() {
   const q = useSettings();
   const update = useUpdateMail();
   const updateTrading = useUpdateTrading();
+  const updateFamilies = useUpdateFamilies();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [draft, setDraft] = useState("");
   const [touched, setTouched] = useState(false);
@@ -221,7 +325,7 @@ export default function SettingsPage() {
 
   const d = q.data;
   const unlocked = true;  // owner decision: no admin lock
-  const saving = update.isPending || updateTrading.isPending;
+  const saving = update.isPending || updateTrading.isPending || updateFamilies.isPending;
 
   const save = (patch: MailUpdate, ok: { title: string; body?: string }, after?: () => void) => {
     update.mutate(patch, {
@@ -288,6 +392,12 @@ export default function SettingsPage() {
       ) : d ? (
         <div className="anim-rise space-y-6">
           <BudgetSection key={`${d.trading.order_cap.usd}-${d.trading.order_cap.date_et}`} t={d.trading} unlocked={unlocked} saving={saving} onSave={saveTrading} />
+
+          <FamiliesSection families={d.families ?? []} baseline={d.baseline ?? 100000} saving={saving}
+            onSave={(list, title, after) => updateFamilies.mutate(list, {
+              onSuccess: () => { toast("success", title); after?.(); },
+              onError: (e) => toast("error", "Couldn't save", errorText(e)),
+            })} />
 
           <h2 className="px-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-subtle">Email</h2>
 

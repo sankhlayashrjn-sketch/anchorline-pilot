@@ -87,7 +87,7 @@ export interface Dashboard {
 
 export interface FamilyView {
   meta: Meta;
-  family: { id: string; name: string; share_pct: number; illustrative: true; note: string };
+  family: { id: string; name: string; members: string; share_pct: number; illustrative: boolean; note: string };
   value: number; invested: number; gain: number; gain_pct: number;
   equity_curve: EquityPoint[];               // family share of the portfolio
   contributions: { ticker: string; amount: number; status: "open" | "closed" }[];
@@ -124,6 +124,8 @@ export interface TradingSettings {
   order_cap: { usd: number | null; date_et: string | null; active_today: boolean; set_at: string | null };
   today_et: string;
 }
-export interface SettingsResponse { mail: MailSettings; trading: TradingSettings; unlocked: boolean; updated_at: string | null }
+export interface Family { id: string; name: string; members: string; invested: number; share_pct: number }
+export interface FamilyInput { id?: string; name: string; members?: string; invested: number }
+export interface SettingsResponse { mail: MailSettings; trading: TradingSettings; families: Family[]; baseline: number; unlocked: boolean; updated_at: string | null }
 export interface MailUpdate { sending_enabled?: boolean; recipients?: string[]; paused?: string[]; instruction_senders?: string[] }
 export interface TradingUpdate { order_cap_usd: number | null; scope: "today" | "always" }

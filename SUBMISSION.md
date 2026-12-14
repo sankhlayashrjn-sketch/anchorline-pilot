@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Live system + dashboard | https://anchorline-pilot-kappa.vercel.app (`/` Karthik, `/family/demo` family, `/summary` Mr Anand, `/health`) |
+| Live system + dashboard | https://anchorline-pilot-kappa.vercel.app (`/` Karthik, `/family` client families (`/family/demo` opens the first), `/summary` Mr Anand, `/health`) |
 | GitHub repository | https://github.com/sankhlayashrjn-sketch/anchorline-pilot |
 | System email (sends and reads) | _to be set_ |
 | Reports sent to | squad_1@pg27.mesaschool.co |

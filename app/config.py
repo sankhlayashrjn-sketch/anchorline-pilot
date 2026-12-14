@@ -70,7 +70,6 @@ class Settings:
         self.schedule = cfg["schedule"]
         self.llm = cfg["llm"]
         self.costs = cfg["costs"]
-        self.family = cfg["family"]
         self.database_url = env("DATABASE_URL", f"sqlite:///{ROOT / 'data' / 'anchorline.db'}")
         self.alpaca_key = env("ALPACA_API_KEY_ID")
         self.alpaca_secret = env("ALPACA_API_SECRET_KEY")

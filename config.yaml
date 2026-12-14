@@ -59,7 +59,4 @@ costs:
   hosting_usd_per_day: 0.25     # estimate, shown on dashboard
   data_usd_per_day: 0.0         # all sources are free
 
-family:
-  id: "demo"
-  name: "The Raman family (illustrative)"
-  share_pct: 7.0                # assumption: 1/14 of the pooled portfolio, rounded
+# Client families are added in Settings (stored in the database), not here.

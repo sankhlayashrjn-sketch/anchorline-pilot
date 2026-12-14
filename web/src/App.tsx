@@ -9,14 +9,15 @@ import SummaryPage from "./pages/SummaryPage";
 import SettingsPage from "./pages/SettingsPage";
 import { Card, EmptyState } from "./components/ui";
 
-const TITLES: Record<string, string> = { "/": "Overview", "/family/demo": "Family", "/summary": "Summary", "/settings": "Settings" };
+const TITLES: Record<string, string> = { "/": "Overview", "/family": "Family", "/summary": "Summary", "/settings": "Settings" };
 
 export default function App() {
   const loc = useLocation();
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${TITLES[loc.pathname] ?? "Not found"} · Anchorline Pilot`;
+    const key = loc.pathname.startsWith("/family") ? "/family" : loc.pathname;
+    document.title = `${TITLES[key] ?? "Not found"} · Anchorline Pilot`;
   }, [loc.pathname]);
 
   return (
@@ -27,7 +28,8 @@ export default function App() {
         <main id="main" className="print-page mx-auto max-w-[1200px] px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-20">
           <Routes>
             <Route path="/" element={<KarthikPage />} />
-            <Route path="/family/demo" element={<FamilyPage />} />
+            <Route path="/family" element={<FamilyPage />} />
+            <Route path="/family/:id" element={<FamilyPage />} />
             <Route path="/summary" element={<SummaryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Card className="mx-auto max-w-lg"><EmptyState icon={Compass} title="Page not found" body={<Link className="font-medium text-accent hover:underline" to="/">Back to the overview</Link>} /></Card>} />
