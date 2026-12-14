@@ -301,7 +301,7 @@ export default function SettingsPage() {
             <div className="flex items-start gap-2.5 border-t border-line px-4 py-4 text-sm sm:px-6">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-pos" aria-hidden />
               <p className="text-muted">
-                The agent reads only emails from the assessor, <span className="break-all font-medium text-ink">{d.mail.assessor}</span>. Every other message is ignored and never shown here.
+                The agent reads only emails from the assessor, <span className="break-all font-medium text-ink">{d.mail.assessor}</span>. and from the instruction senders listed below. Every other message is ignored and never shown here.
                 <span className="mt-1 block text-xs text-subtle">Read-only — the mailbox is set up on the server.</span>
               </p>
             </div>
