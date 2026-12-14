@@ -8,7 +8,7 @@ import type { Level } from "../types";
 /* ---------------- Surfaces ---------------- */
 
 export function Card({ className, ...p }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("rounded-card border border-line bg-surface shadow-card", className)} {...p} />;
+  return <section className={cn("glass glass-hover rounded-card", className)} {...p} />;
 }
 export function CardHeader({ title, desc, right, id, className }: { title: ReactNode; desc?: ReactNode; right?: ReactNode; id?: string; className?: string }) {
   return (
@@ -36,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ 
         size === "sm" && "h-8 px-2.5 text-sm",
         size === "md" && "h-9 px-3.5 text-sm",
         size === "lg" && "h-11 px-4 text-base",
-        variant === "primary" && "bg-accent text-accent-fg shadow-card hover:bg-accent/90",
+        variant === "primary" && "bg-gradient-to-b from-accent to-accent/80 text-accent-fg shadow-glow hover:brightness-110",
         variant === "secondary" && "border border-line bg-surface text-ink shadow-card hover:border-subtle/40 hover:bg-sunken/60",
         variant === "ghost" && "text-muted hover:bg-sunken hover:text-ink",
         variant === "danger" && "bg-neg text-white shadow-card hover:bg-neg/90 dark:text-page",

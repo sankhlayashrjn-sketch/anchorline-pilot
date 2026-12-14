@@ -49,10 +49,10 @@ export function Header() {
   const { tz, setTz } = usePrefs();
   return (
     <>
-      <header className="no-print sticky top-0 z-30 border-b border-line/80 bg-page/80 backdrop-blur-md supports-[backdrop-filter]:bg-page/70">
+      <header className="no-print sticky top-0 z-30 border-b border-line bg-page/40 backdrop-blur-2xl backdrop-saturate-150">
         <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5 rounded-ctl pr-2" aria-label="Anchorline Capital — overview">
-            <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-ink text-page shadow-raised"><Anchor className="h-4 w-4" aria-hidden /></span>
+            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-gradient-to-br from-accent to-[var(--c-3)] text-accent-fg shadow-glow"><Anchor className="h-4 w-4" aria-hidden /></span>
             <span className="leading-none">
               <span className="block text-sm font-semibold tracking-tight">Anchorline</span>
               <span className="mt-0.5 hidden text-2xs text-muted sm:block">News-driven pilot · paper</span>
@@ -64,7 +64,7 @@ export function Header() {
               <NavLink key={r.to} to={r.to} end title={r.hint}
                 className={({ isActive }) => cn(
                   "inline-flex h-9 items-center rounded-ctl px-3 text-sm font-medium transition-colors",
-                  isActive ? "bg-surface text-ink shadow-card ring-1 ring-line" : "text-muted hover:bg-sunken hover:text-ink",
+                  isActive ? "bg-accent/15 text-ink ring-1 ring-accent/40 shadow-[0_0_20px_-6px_rgb(var(--accent)/0.6)]" : "text-muted hover:bg-sunken hover:text-ink",
                 )}>
                 {r.label}
               </NavLink>
@@ -85,7 +85,7 @@ export function Header() {
       </header>
 
       {/* Phone: bottom tab bar, thumb-reachable */}
-      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 pb-safe backdrop-blur-md md:hidden">
+      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/50 pb-safe backdrop-blur-2xl backdrop-saturate-150 md:hidden">
         <ul className="mx-auto grid max-w-md grid-cols-4">
           {NAV.map(({ to, label, Icon }) => (
             <li key={to}>

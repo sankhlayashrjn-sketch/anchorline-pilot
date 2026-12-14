@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 const v = (n) => `rgb(var(--${n}) / <alpha-value>)`;
+// glass tokens: the theme decides how see-through each layer is (--surface-a etc.)
+const g = (n) => `rgb(var(--${n}) / calc(<alpha-value> * var(--${n}-a, 1)))`;
 export default {
   darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
@@ -10,9 +12,9 @@ export default {
       },
       colors: {
         page: v("page"),
-        surface: v("surface"),
-        sunken: v("sunken"),
-        line: v("line"),
+        surface: g("surface"),
+        sunken: g("sunken"),
+        line: g("line"),
         ink: v("ink"),
         muted: v("muted"),
         subtle: v("subtle"),
@@ -21,7 +23,7 @@ export default {
         neg: { DEFAULT: v("neg"), soft: v("neg-soft") },
         warn: { DEFAULT: v("warn"), soft: v("warn-soft") },
       },
-      borderRadius: { card: "12px", ctl: "8px" },
+      borderRadius: { card: "18px", ctl: "10px" },
       fontSize: {
         "2xs": ["11px", "16px"],
         xs: ["12px", "16px"],
@@ -38,6 +40,7 @@ export default {
         card: "var(--shadow-card)",
         raised: "var(--shadow-raised)",
         pop: "var(--shadow-pop)",
+        glow: "0 0 0 1px rgb(var(--accent) / 0.35), 0 0 24px -4px rgb(var(--accent) / 0.55)",
       },
       transitionTimingFunction: { out: "cubic-bezier(.2,.8,.2,1)" },
     },

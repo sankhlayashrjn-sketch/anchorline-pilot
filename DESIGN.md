@@ -90,3 +90,13 @@ DataTable (sort, filter, search, CSV) · Timeline.
 - `/family/demo` — illustrative client family, plain language, no guardrail jargon.
 - `/summary` — Mr Anand one-screen brief, prints on one A4 page.
 - `/settings` — email settings (key-locked editing).
+
+
+## Glass layer (14 Dec 2026)
+- **Style:** frosted glass over a deep-teal "aurora" backdrop with flowing silk contour lines, borrowed from the
+  owner's reference. Only the glass style was taken; the layout and content are ours.
+- **Panels** (`.glass`): a translucent teal tint, a diagonal sheen, a hairline edge, a top highlight and a 24px backdrop blur.
+- **Theme:** dark glass is the default. Light mode is frosted white over a soft mint/sky wash.
+- **Accent:** teal (`#2DD4BF` dark / `#0D8076` light). The primary buttons, active tab and big numbers get a soft glow,
+  and the equity line has a glowing stroke with a deeper area fill.
+- **Print:** every glass layer is made opaque and the backdrop is hidden, so `/summary` still prints clean.

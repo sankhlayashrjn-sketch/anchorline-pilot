@@ -36,7 +36,7 @@ export function Hero({ d, onTrade, onRisk }: { d: Dashboard; onTrade: (id: numbe
     <Card aria-labelledby="hero-title" className="overflow-hidden">
       <div className="px-4 pt-5 sm:px-6 sm:pt-6">
         <h2 id="hero-title" className="label">Portfolio value</h2>
-        <p className="mt-1.5 tnum text-[40px] font-semibold leading-[44px] tracking-[-0.025em] sm:text-hero">{money(h.equity)}</p>
+        <p className="num-glow mt-1.5 tnum text-[40px] font-semibold leading-[44px] tracking-[-0.025em] sm:text-hero">{money(h.equity)}</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
           <span className="inline-flex items-center gap-1.5"><Delta size="md" value={h.pnl_total} text={`${sMoney(h.pnl_total)} (${sPct(h.pnl_total_pct)})`} /><span className="text-muted">since start</span></span>
           <span className="inline-flex items-center gap-1.5"><Delta value={h.pnl_day} text={`${sMoney(h.pnl_day)} (${sPct(h.pnl_day_pct)})`} /><span className="text-muted">today</span></span>

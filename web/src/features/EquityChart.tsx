@@ -56,7 +56,7 @@ export function EquityChart({ points, baseline, markers = [], onMarker, height =
         <ComposedChart data={data} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={`${idPrefix}-wash`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--c-1)" stopOpacity={0.14} />
+              <stop offset="0%" stopColor="var(--c-1)" stopOpacity={0.38} />
               <stop offset="100%" stopColor="var(--c-1)" stopOpacity={0} />
             </linearGradient>
           </defs>
@@ -94,7 +94,7 @@ export function EquityChart({ points, baseline, markers = [], onMarker, height =
             y={baseline} stroke="var(--c-ref)" strokeWidth={1.5} strokeDasharray="6 4" ifOverflow="extendDomain"
             label={{ value: `${baselineLabel} ${money(baseline).replace(".00", "")}`, position: "insideBottomRight", fill: "var(--c-tick)", fontSize: 11, dy: 14 }}
           />
-          <Area type="monotone" dataKey="equity" stroke="var(--c-1)" strokeWidth={2} fill={`url(#${idPrefix}-wash)`} isAnimationActive={false}
+          <Area type="monotone" dataKey="equity" stroke="var(--c-1)" strokeWidth={2.5} style={{ filter: "drop-shadow(0 0 6px var(--c-1))" }} fill={`url(#${idPrefix}-wash)`} isAnimationActive={false}
             activeDot={{ r: 4, fill: "var(--c-1)", stroke: "var(--c-surface)", strokeWidth: 2 }} strokeLinecap="round" strokeLinejoin="round" />
           {placed.map((m) => (
             <ReferenceDot

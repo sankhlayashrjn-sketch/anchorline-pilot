@@ -3,39 +3,62 @@
 @tailwind utilities;
 
 @layer base {
+  /* ---------- Light: frosted glass on a soft mint/sky wash ---------- */
   :root {
-    --page: 246 247 249; --surface: 255 255 255; --sunken: 242 244 247; --line: 228 231 236;
-    --ink: 16 24 40; --muted: 75 85 101; --subtle: 102 112 133;
-    --accent: 47 84 200; --accent-fg: 255 255 255; --accent-soft: 238 242 253;
-    --pos: 6 118 71; --pos-soft: 231 246 236;
-    --neg: 180 35 24; --neg-soft: 253 236 234;
-    --warn: 138 90 0; --warn-soft: 254 244 224;
-    /* depth: hairline + soft ambient shadow, never heavy */
-    --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 1px rgb(16 24 40 / 0.02);
-    --shadow-raised: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 12px -2px rgb(16 24 40 / 0.06);
-    --shadow-pop: 0 16px 40px -12px rgb(16 24 40 / 0.22), 0 2px 6px rgb(16 24 40 / 0.06);
-    /* chart (dataviz reference palette, validated) */
-    --c-1: #257de0; --c-2: #f47230; --c-3: #00b894;
-    --s-ok: #0aac23; --s-warn: #fbb315; --s-breach: #dc3c3d;
-    --c-grid: #eceef1; --c-axis: #d0d5dd; --c-ref: #667085; --c-surface: #ffffff; --c-tick: #667085;
+    --page: 233 242 241; --surface: 255 255 255; --surface-a: 0.58; --sunken: 12 48 50; --sunken-a: 0.045;
+    --line: 12 48 50; --line-a: 0.11;
+    --ink: 9 30 33; --muted: 52 78 82; --subtle: 84 108 112;
+    --accent: 13 128 118; --accent-fg: 255 255 255; --accent-soft: 204 236 231;
+    --pos: 4 120 87; --pos-soft: 209 242 228;
+    --neg: 190 18 60; --neg-soft: 253 228 233;
+    --warn: 146 84 0; --warn-soft: 254 240 210;
+    --glass-hi: rgb(255 255 255 / 0.75);
+    --shadow-card: inset 0 1px 0 var(--glass-hi), 0 1px 2px rgb(9 30 33 / 0.04), 0 12px 32px -16px rgb(9 30 33 / 0.18);
+    --shadow-raised: inset 0 1px 0 var(--glass-hi), 0 16px 40px -18px rgb(9 30 33 / 0.28);
+    --shadow-pop: inset 0 1px 0 var(--glass-hi), 0 24px 60px -18px rgb(9 30 33 / 0.35);
+    --c-1: #0d9488; --c-2: #ea7a1f; --c-3: #0891b2;
+    --s-ok: #059669; --s-warn: #d99a06; --s-breach: #e11d48;
+    --c-grid: rgb(12 48 50 / 0.08); --c-axis: rgb(12 48 50 / 0.18); --c-ref: #546c70; --c-surface: #f4faf9; --c-tick: #546c70;
+    --aurora-1: rgb(45 212 191 / 0.30); --aurora-2: rgb(56 189 248 / 0.22); --aurora-3: rgb(251 191 36 / 0.14);
+    --wave: rgb(13 128 118 / 0.16); --wave-2: rgb(180 140 40 / 0.14);
     color-scheme: light;
   }
+  /* ---------- Dark (default): deep teal glass ---------- */
   .dark {
-    --page: 10 12 16; --surface: 17 20 27; --sunken: 23 27 35; --line: 36 41 52;
-    --ink: 236 238 242; --muted: 169 176 189; --subtle: 139 147 163;
-    --accent: 142 166 255; --accent-fg: 11 13 18; --accent-soft: 26 34 64;
-    --pos: 83 197 86; --pos-soft: 18 38 26;
-    --neg: 249 112 102; --neg-soft: 42 20 20;
-    --warn: 245 184 61; --warn-soft: 42 33 16;
-    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.3);
-    --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 4px 16px -4px rgb(0 0 0 / 0.5);
-    --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 48px -12px rgb(0 0 0 / 0.7);
-    --c-1: #338ced; --c-2: #e76624; --c-3: #00a888;
-    --c-grid: #232833; --c-axis: #3a4150; --c-ref: #8b93a3; --c-surface: #11141b; --c-tick: #8b93a3;
+    --page: 3 11 15; --surface: 20 48 56; --surface-a: 0.38; --sunken: 255 255 255; --sunken-a: 0.05;
+    --line: 255 255 255; --line-a: 0.12;
+    --ink: 234 246 244; --muted: 160 188 186; --subtle: 124 152 152;
+    --accent: 45 212 191; --accent-fg: 3 22 22; --accent-soft: 16 58 56;
+    --pos: 74 222 150; --pos-soft: 14 52 40;
+    --neg: 251 113 133; --neg-soft: 60 18 30;
+    --warn: 251 191 36; --warn-soft: 56 40 10;
+    --glass-hi: rgb(255 255 255 / 0.14);
+    --shadow-card: inset 0 1px 0 var(--glass-hi), 0 24px 48px -24px rgb(0 0 0 / 0.65);
+    --shadow-raised: inset 0 1px 0 var(--glass-hi), 0 28px 56px -24px rgb(0 0 0 / 0.75);
+    --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 32px 72px -20px rgb(0 0 0 / 0.85);
+    --c-1: #2dd4bf; --c-2: #fb923c; --c-3: #38bdf8;
+    --s-ok: #34d399; --s-warn: #fbbf24; --s-breach: #fb7185;
+    --c-grid: rgb(255 255 255 / 0.06); --c-axis: rgb(255 255 255 / 0.14); --c-ref: #7c9898; --c-surface: #0b2025; --c-tick: #8fb0ae;
+    --aurora-1: rgb(20 184 166 / 0.55); --aurora-2: rgb(8 145 178 / 0.45); --aurora-3: rgb(202 160 60 / 0.22);
+    --wave: rgb(94 234 212 / 0.42); --wave-2: rgb(232 190 100 / 0.38);
     color-scheme: dark;
   }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
   body { @apply bg-page text-ink font-sans text-base antialiased; font-feature-settings: "cv11", "ss01"; text-rendering: optimizeLegibility; }
+  /* Aurora backdrop + flowing contour waves (fixed, behind everything) */
+  body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  body::before {
+    background:
+      radial-gradient(60vw 50vh at 88% -8%, var(--aurora-1), transparent 70%),
+      radial-gradient(55vw 55vh at -10% 105%, var(--aurora-2), transparent 70%),
+      radial-gradient(40vw 30vh at 70% 110%, var(--aurora-3), transparent 70%);
+  }
+  body::after {
+    background: linear-gradient(180deg, var(--wave) 0%, transparent 38%, transparent 62%, var(--wave-2) 100%);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='white' stroke-width='1.4'%3E%3Cpath d='M-40 40 C 360 -80 620 210 960 80 S 1320 -20 1500 70'/%3E%3Cpath d='M-40 66 C 360 -54 620 236 960 106 S 1320 6 1500 96'/%3E%3Cpath d='M-40 92 C 360 -28 620 262 960 132 S 1320 32 1500 122'/%3E%3Cpath d='M-40 118 C 360 -2 620 288 960 158 S 1320 58 1500 148'/%3E%3Cpath d='M-40 144 C 360 24 620 314 960 184 S 1320 84 1500 174'/%3E%3Cpath d='M-40 170 C 360 50 620 340 960 210 S 1320 110 1500 200'/%3E%3Cpath d='M-40 196 C 360 76 620 366 960 236 S 1320 136 1500 226'/%3E%3Cpath d='M-40 222 C 360 102 620 392 960 262 S 1320 162 1500 252'/%3E%3Cpath d='M-40 248 C 360 128 620 418 960 288 S 1320 188 1500 278'/%3E%3Cpath d='M-40 640 C 300 550 600 790 940 650 S 1330 560 1500 650'/%3E%3Cpath d='M-40 666 C 300 576 600 816 940 676 S 1330 586 1500 676'/%3E%3Cpath d='M-40 692 C 300 602 600 842 940 702 S 1330 612 1500 702'/%3E%3Cpath d='M-40 718 C 300 628 600 868 940 728 S 1330 638 1500 728'/%3E%3Cpath d='M-40 744 C 300 654 600 894 940 754 S 1330 664 1500 754'/%3E%3Cpath d='M-40 770 C 300 680 600 920 940 780 S 1330 690 1500 780'/%3E%3Cpath d='M-40 796 C 300 706 600 946 940 806 S 1330 716 1500 806'/%3E%3Cpath d='M-40 822 C 300 732 600 972 940 832 S 1330 742 1500 832'/%3E%3Cpath d='M-40 848 C 300 758 600 998 940 858 S 1330 768 1500 858'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='white' stroke-width='1.4'%3E%3Cpath d='M-40 40 C 360 -80 620 210 960 80 S 1320 -20 1500 70'/%3E%3Cpath d='M-40 66 C 360 -54 620 236 960 106 S 1320 6 1500 96'/%3E%3Cpath d='M-40 92 C 360 -28 620 262 960 132 S 1320 32 1500 122'/%3E%3Cpath d='M-40 118 C 360 -2 620 288 960 158 S 1320 58 1500 148'/%3E%3Cpath d='M-40 144 C 360 24 620 314 960 184 S 1320 84 1500 174'/%3E%3Cpath d='M-40 170 C 360 50 620 340 960 210 S 1320 110 1500 200'/%3E%3Cpath d='M-40 196 C 360 76 620 366 960 236 S 1320 136 1500 226'/%3E%3Cpath d='M-40 222 C 360 102 620 392 960 262 S 1320 162 1500 252'/%3E%3Cpath d='M-40 248 C 360 128 620 418 960 288 S 1320 188 1500 278'/%3E%3Cpath d='M-40 640 C 300 550 600 790 940 650 S 1330 560 1500 650'/%3E%3Cpath d='M-40 666 C 300 576 600 816 940 676 S 1330 586 1500 676'/%3E%3Cpath d='M-40 692 C 300 602 600 842 940 702 S 1330 612 1500 702'/%3E%3Cpath d='M-40 718 C 300 628 600 868 940 728 S 1330 638 1500 728'/%3E%3Cpath d='M-40 744 C 300 654 600 894 940 754 S 1330 664 1500 754'/%3E%3Cpath d='M-40 770 C 300 680 600 920 940 780 S 1330 690 1500 780'/%3E%3Cpath d='M-40 796 C 300 706 600 946 940 806 S 1330 716 1500 806'/%3E%3Cpath d='M-40 822 C 300 732 600 972 940 832 S 1330 742 1500 832'/%3E%3Cpath d='M-40 848 C 300 758 600 998 940 858 S 1330 768 1500 858'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  /* Anything painted with a glass surface gets frosted */
+  [class*="bg-surface"] { -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
   h1, h2, h3 { text-wrap: balance; }
   :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 6px; }
   ::selection { background: rgb(var(--accent) / 0.2); }
@@ -45,6 +68,20 @@
   }
 }
 @layer components {
+  /* Frosted glass panel: translucent tint, sheen gradient, hairline edge, top highlight */
+  .glass {
+    background:
+      linear-gradient(150deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.05) 100%),
+      rgb(var(--surface) / var(--surface-a));
+    border: 1px solid rgb(var(--line) / var(--line-a));
+    box-shadow: var(--shadow-card);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  }
+  .glass-hover { transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+  .glass-hover:hover { border-color: rgb(var(--accent) / 0.28); box-shadow: var(--shadow-raised), 0 0 0 1px rgb(var(--accent) / 0.08); }
+  /* Big money numbers get a soft accent glow in dark mode */
+  .num-glow { text-shadow: 0 0 32px rgb(var(--accent) / 0.0); }
+  .dark .num-glow { text-shadow: 0 0 36px rgb(var(--accent) / 0.28); }
   /* Small uppercase-free eyebrow label used above numbers */
   .label { @apply text-xs font-medium text-muted; }
   .field {
@@ -89,6 +126,9 @@
     --pos-soft: 231 246 236; --neg-soft: 253 236 234; --warn-soft: 254 244 224; --accent: 47 84 200; --accent-soft: 238 242 253;
     --c-1: #257de0; --c-grid: #e7e7e7; --c-surface: #ffffff;
   }
+  :root, .dark { --surface-a: 1; --sunken-a: 1; --line-a: 1; --line: 220 224 230; --sunken: 245 246 248; }
+  body::before, body::after { display: none !important; }
+  .glass { background: #fff !important; backdrop-filter: none !important; }
   .no-print { display: none !important; }
   .print-page { max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .print-avoid { break-inside: avoid; }

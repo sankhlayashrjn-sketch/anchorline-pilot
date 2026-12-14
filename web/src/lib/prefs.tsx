@@ -11,7 +11,7 @@ const read = <T extends string>(k: string, d: T): T => { try { return (localStor
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeS] = useState<Theme>(() => read<Theme>("al-theme", "system"));
+  const [theme, setThemeS] = useState<Theme>(() => read<Theme>("al-theme", "dark"));
   const [sysDark, setSysDark] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches);
   const [tz, setTzS] = useState<TZ>(() => read<TZ>("al-tz", "IST"));
 

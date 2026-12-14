@@ -33,7 +33,7 @@ export default function SummaryPage() {
           <div className="grid gap-6 px-5 pt-6 sm:grid-cols-[1fr_200px] sm:items-end sm:px-8 sm:pt-8">
             <div>
               <p className="label">Portfolio value</p>
-              <p className="mt-1.5 tnum text-[40px] font-semibold leading-[44px] tracking-[-0.025em] sm:text-hero">{money(d.value)}</p>
+              <p className="num-glow mt-1.5 tnum text-[40px] font-semibold leading-[44px] tracking-[-0.025em] sm:text-hero">{money(d.value)}</p>
               <p className="mt-2.5 text-sm"><Delta size="md" value={d.pnl} text={`${sMoney(d.pnl)} (${sPct(d.return_pct)})`} /> <span className="text-muted">on $100,000 paper money</span></p>
             </div>
             {d.equity_curve.length > 1 && (
