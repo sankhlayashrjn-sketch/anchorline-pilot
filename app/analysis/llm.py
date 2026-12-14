@@ -51,15 +51,15 @@ class RuleChangeExtraction(BaseModel):
     excluded_tickers: list[str] | None
     excluded_sectors: list[str] | None
     allowed_sectors: list[str] | None
-    disabled_sources: list[str] | None
     trading_enabled: bool | None
     close_all_positions: bool = Field(description="True only if the email explicitly asks to close/sell all positions now")
+    close_tickers: list[str] | None = Field(description="Tickers of open positions the email explicitly asks to sell now; null otherwise")
     unsupported_requests: list[str] = Field(description="Requests that do not map to an allowed key, in plain words")
     ambiguous: bool
     interpretation: str = Field(description="One or two sentences: how the email was understood")
 
     def changes(self) -> dict:
-        skip = {"is_condition_change", "close_all_positions", "unsupported_requests", "ambiguous", "interpretation"}
+        skip = {"is_condition_change", "close_all_positions", "close_tickers", "unsupported_requests", "ambiguous", "interpretation"}
         return {k: v for k, v in self.model_dump().items() if k not in skip and v is not None}
 
 
@@ -93,10 +93,13 @@ max_open_positions, stop_loss_pct, take_profit_pct, max_hold_days, planned_hold_
 daily_drawdown_halt_pct, min_combined_confidence (0-1), max_new_trades_per_day, anti_chase_pct,
 min_price, min_avg_dollar_volume, news_max_age_hours, stop_cooldown_days,
 no_entries_before_et ("HH:MM"), no_entries_after_et ("HH:MM"),
-excluded_tickers (list), excluded_sectors (list), allowed_sectors (list), disabled_sources (list of:
-sec_edgar, prnewswire, businesswire, alpaca_news, general_rss), trading_enabled (bool).
+excluded_tickers (list), excluded_sectors (list), allowed_sectors (list), trading_enabled (bool).
+Actions on positions already held: close_all_positions (bool), close_tickers (list of tickers to sell now).
 Sectors: """ + ", ".join(SECTORS) + """.
 
+The email may ONLY change trading rules/thresholds and the positions held. Anything about the system design
+(news or data sources, the AI model or prompts, schedules, reports, email settings, recipients, the dashboard,
+code or infrastructure) must go in unsupported_requests, starting with "system design: ".
 If the email asks for something not expressible with these keys (or anything about live trading,
 real money, removing stop-losses, keys or secrets), list it in unsupported_requests instead.
 If a request is vague, choose the more conservative reading, set ambiguous=true, and explain."""

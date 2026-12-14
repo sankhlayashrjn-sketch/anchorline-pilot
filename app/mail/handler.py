@@ -62,6 +62,7 @@ def interpret_change(subject: str, body: str) -> dict:
     try:
         x = extract_rule_change(subject, body)
         return {"changes": x.changes() if x.is_condition_change else {}, "close_all": x.close_all_positions,
+                "close_tickers": [t.strip().upper() for t in (x.close_tickers or []) if t and t.strip()],
                 "unsupported": x.unsupported_requests, "ambiguous": x.ambiguous,
                 "interpretation": x.interpretation, "parser": "llm"}
     except LLMUnavailable as e:
@@ -69,7 +70,7 @@ def interpret_change(subject: str, body: str) -> dict:
     except Exception as e:
         log_event("error", f"Rule-change LLM error {type(e).__name__}; using deterministic parser", level="warn")
     ch, close_all = fallback_rule_parse(f"{subject}\n{body}")
-    return {"changes": ch, "close_all": close_all, "unsupported": [], "ambiguous": not ch and not close_all,
+    return {"changes": ch, "close_all": close_all, "close_tickers": [], "unsupported": [], "ambiguous": not ch and not close_all,
             "interpretation": "Parsed with the deterministic fallback parser.", "parser": "regex"}
 
 
@@ -93,17 +94,24 @@ def handle_message(msg: Message) -> dict:
     # Verified assessor email.
     forbidden = R.forbidden_requests(f"{subject}\n{body}")
     parsed = interpret_change(subject, body)
-    accepted, problems = R.validate_change(parsed["changes"])
-    refused = forbidden + [u for u in parsed["unsupported"] if u]
+    from ..config import EMAIL_RULE_KEYS
+    out_of_scope = [k for k in parsed["changes"] if k not in EMAIL_RULE_KEYS]
+    accepted, problems = R.validate_change({k: v for k, v in parsed["changes"].items() if k in EMAIL_RULE_KEYS})
+    refused = forbidden + [u for u in parsed["unsupported"] if u] + \
+        [f"system design: '{k}' cannot be changed by email" for k in out_of_scope]
+    close_tickers = parsed.get("close_tickers") or []
     lines = [f"Hello Karthik,\n\nI received your email \"{subject}\"."]
     action, classification = "logged", "assessor_message"
     eid = _store(msg, True, classification, "logged", "processing", body)
-    if accepted or parsed["close_all"]:
+    if accepted or parsed["close_all"] or close_tickers:
         classification = "condition_change"
         summary_bits = [f"{k} = {v}" for k, v in accepted.items()]
         if parsed["close_all"]:
             summary_bits.append("close all positions at the next market opportunity")
             kv_set("close_all_requested", {"email_id": eid, "at": utcnow().isoformat()})
+        elif close_tickers:
+            summary_bits.append(f"sell {', '.join(close_tickers)} at the next market opportunity (if held)")
+            kv_set("close_tickers_requested", {"tickers": close_tickers, "email_id": eid, "at": utcnow().isoformat()})
         summary = "; ".join(summary_bits)
         new = R.apply_change(accepted, source=f"email from {sender}", summary=summary, email_id=eid,
                              email_subject=subject) if accepted else None
@@ -125,12 +133,13 @@ def handle_message(msg: Message) -> dict:
     if refused:
         if action == "logged":
             action = "refused"
-        lines.append("I did not act on the following, because the pilot's safety rules do not allow it by email "
-                     "(paper account only, stop-losses always on, no secrets shared, no margin/shorting): "
+        lines.append("I did not act on the following. By email I can only change trading rules and thresholds or act "
+                     "on the positions held, never the system design, and the safety rules always apply (paper "
+                     "account only, stop-losses always on, no secrets shared, no margin/shorting): "
                      + "; ".join(refused) + ".")
     lines.append(status_snapshot())
     lines.append("\nAnchorline Pilot (automated)")
-    detail = f"{action}: accepted={accepted or {}}; close_all={parsed['close_all']}; refused={refused}; problems={problems}; parser={parsed['parser']}"
+    detail = f"{action}: accepted={accepted or {}}; close_all={parsed['close_all']}; close_tickers={close_tickers}; refused={refused}; problems={problems}; parser={parsed['parser']}"
     _set(eid, classification=classification, action=action, detail=detail)
     log_event("email", f"Assessor email '{subject[:80]}' -> {action}", data={"accepted": accepted, "refused": refused})
     _reply(msg, "\n\n".join(lines))

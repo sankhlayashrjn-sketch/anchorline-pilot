@@ -38,6 +38,8 @@ function outcome(t: Trade) {
       : r === "take_profit" ? "Sold once the expected move had played out."
       : r === "time_exit" ? "Sold at its holding deadline, as the rules require."
       : r === "rule_change" ? "Sold because a rule change made the position non-compliant."
+      : r === "rule_change_close" ? "Sold because the investment head asked by email to sell this position."
+      : r === "rule_change_close_all" ? "Sold because the investment head asked by email to close all positions."
       : r === "pilot_end" ? "Sold at the end of the pilot." : r ? `Exit reason: ${label(r)}.` : "";
     return why;
   }

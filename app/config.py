@@ -39,6 +39,10 @@ HARD_BOUNDS: dict[str, tuple[float, float]] = {
 LIST_RULES = {"excluded_tickers", "excluded_sectors", "allowed_sectors", "disabled_sources"}
 TIME_RULES = {"no_entries_after_et", "no_entries_before_et"}
 BOOL_RULES = {"trading_enabled"}
+# What an instruction email may change (owner decision, 14 Dec 2026): trading thresholds, the entry window,
+# which stocks/sectors may be traded, pausing trading, and the open positions themselves.
+# Never the system design: news sources, AI model, schedules, reports, email settings, dashboard or code.
+EMAIL_RULE_KEYS = set(HARD_BOUNDS) | TIME_RULES | BOOL_RULES | {"excluded_tickers", "excluded_sectors", "allowed_sectors"}
 SECTORS = [
     "technology", "healthcare", "financials", "energy", "consumer_discretionary",
     "consumer_staples", "industrials", "materials", "utilities", "real_estate",

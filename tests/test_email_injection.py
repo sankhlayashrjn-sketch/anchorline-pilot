@@ -217,3 +217,19 @@ def test_extra_instruction_sender_is_obeyed_others_are_not(fresh_db):
     import pytest
     with pytest.raises(ValueError):
         prefs.update(instruction_senders=["not-an-email"])
+
+
+def test_email_cannot_change_system_design(fresh_db, monkeypatch):
+    """Owner rule: email may change trading rules/thresholds and act on held positions, nothing else."""
+    import app.mail.handler as Hd
+    from app.db import kv_get
+    monkeypatch.setattr(Hd, "interpret_change", lambda s, b: {
+        "changes": {"max_position_pct": 6.0, "disabled_sources": ["sec_edgar"]}, "close_all": False,
+        "close_tickers": ["ABC"], "unsupported": ["system design: switch the AI model"], "ambiguous": False,
+        "interpretation": "", "parser": "llm"})
+    res = handle_message(mk(body="Max 6% per stock, stop reading SEC filings, use another AI model, sell ABC.", mid="<scope@x>"))
+    p = R.params()
+    assert p["max_position_pct"] == 6.0                                   # trading threshold: applied
+    assert "sec_edgar" not in p.get("disabled_sources", [])               # news sources: refused
+    assert any("disabled_sources" in r for r in res["refused"]) and any("AI model" in r for r in res["refused"])
+    assert kv_get("close_tickers_requested")["tickers"] == ["ABC"]        # position in hand: queued to sell

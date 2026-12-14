@@ -326,6 +326,7 @@ def monitor(b, market_open: bool) -> dict:
         live = [dict(r) for r in c.execute(select(trades).where(
             trades.c.status.in_(["pending", "open", "closing"]))).mappings()]
     close_all = kv_get("close_all_requested")
+    close_some = set((kv_get("close_tickers_requested") or {}).get("tickers") or [])
     out = {"filled": 0, "closed": 0, "exits": 0, "stops": 0}
     ledger_tickers = set()
     for t in live:
@@ -407,6 +408,8 @@ def monitor(b, market_open: bool) -> dict:
             reason = None
             if close_all:
                 reason = "rule_change_close_all"
+            elif t["ticker"] in close_some:
+                reason = "rule_change_close"
             elif G.must_exit(today, deadline, hhmm, _time_exit_hhmm(b, today)):
                 reason = "pilot_end" if today.isoformat() == s.pilot["end"] else "time_exit"
             elif price >= t["entry_price"] * (1 + p["take_profit_pct"] / 100):
@@ -423,6 +426,8 @@ def monitor(b, market_open: bool) -> dict:
             log_event("error", f"Broker error while monitoring {t['ticker']}: {str(e)[:200]}", level="warn")
     if close_all and market_open:
         kv_set("close_all_requested", None)
+    if close_some and market_open:
+        kv_set("close_tickers_requested", None)
     # G19/G20: positions Alpaca holds that the ledger does not know about.
     orphans = set(positions) - ledger_tickers
     if orphans:

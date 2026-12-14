@@ -113,3 +113,9 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   the dashboard link can change the trading budget, email recipients and instruction senders, and the addresses
   are shown in full. Accepted trade-off for a paper pilot with a private link. Hard guardrails are untouched:
   paper only, stop-loss, hard limits, and the G24 forbidden requests apply to every email from every sender.
+- **Email scope (owner, 14 Dec 2026)**: instruction emails (assessor or approved senders) may change only
+  trading rules and thresholds (position size, stop-loss, hold days, exposure, cash floor, confidence, entry
+  window, excluded/allowed stocks and sectors, pause/resume) and act on positions held (sell one, several or
+  all). Anything about the system design (news sources, AI model, schedules, reports, email settings, dashboard,
+  code) is refused and listed in the reply and the daily report. Enforced twice: in the AI prompt and in code
+  (`EMAIL_RULE_KEYS`), so a mis-read email still cannot change anything else.
