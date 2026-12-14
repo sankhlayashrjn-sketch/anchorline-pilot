@@ -8,7 +8,7 @@ from sqlalchemy import func, insert, select, update
 
 from ..clock import IST, now_et, now_utc, today_et
 from ..config import settings
-from ..db import emails, engine, kv_get, kv_set, log_event, reports, trust_log, utcnow
+from ..db import emails, engine, kv_get, kv_set, log_event, news_items, proposals, reports, trust_log, utcnow
 from ..ledger import stats as S
 from ..risk import rules as R
 
@@ -65,89 +65,197 @@ def build(b, report_date: date | None = None) -> dict:
     eq = float(acct["equity"]) if acct else None
     last_eq = float(acct["last_equity"]) if acct else None
     day_chg = (eq - last_eq) if acct else None
-    total = (eq - s.pilot["baseline"]) if acct else None
+    base = s.pilot["baseline"]
+    total = (eq - base) if acct else None
+    cash = float(acct["cash"]) if acct else None
+    held_val = sum(float(x["market_value"]) for x in positions)
     quiet = not bought and not sold
-    headline = ("Quiet day: nothing bought or sold" if quiet else
-                f"Bought {len(bought)}, sold {len(sold)}") + (f" | value {_money(eq)} ({_pct(total / s.pilot['baseline'] * 100)})" if acct else "")
-    subject = f"Anchorline Pilot daily report {d.isoformat()}: {headline}"
+    wins = sum(1 for t in closed_all if (t["pnl"] or 0) > 0)
+    target = s.pilot["target_trades"]
 
-    sec: list[tuple[str, list[str]]] = []
-    sec.append(("Summary", [
-        f"Date: {d.strftime('%A %d %B %Y')} (US Eastern). Market: {market}.",
-        f"Portfolio value {_money(eq)}; since start {_money(total)}; last session {_money(day_chg)}.",
-        f"Completed trades so far: {len(closed_all)} of the {s.pilot['target_trades']} target. Open positions: {len(open_t)}.",
-    ]))
-    if quiet:
-        why = quiet_reasons or ["no news event cleared every check (specific event, verified link, confidence x source trust above the threshold, risk limits)"]
-        sec.append(("What was done", ["Nothing was bought or sold since the last report. Why: " + " ".join(why)] +
-                    ([f"Examples of items considered and rejected: " + " | ".join(r[:160] for r in rejects[:3])] if rejects else [])))
+    # Screening since the last report: what was read, what was rejected and why.
+    with engine().begin() as c:
+        screened = c.execute(select(func.count()).select_from(news_items).where(news_items.c.fetched_at >= since)).scalar() or 0
+        props = [dict(r) for r in c.execute(select(proposals).where(proposals.c.created_at >= since)).mappings()]
+    rejected = [x for x in props if x["status"] == "rejected"]
+    why: dict[str, int] = {}
+    for x in rejected:
+        r0 = ((x.get("reject_reasons") or ["other"])[0] or "other").split(":")[0].split("(")[0].strip().lower()
+        why[r0] = why.get(r0, 0) + 1
+    closest = max(rejected, key=lambda x: x["combined"] or 0, default=None)
+
+    gs = S.gauges(acct, positions) if acct else []
+    issues = [g for g in gs if g["level"] != "ok"]
+    paused = not p.get("trading_enabled", True)
+    if not acct:
+        guard = "Broker unavailable at report time; limits will be re-checked before any order."
+    elif any(g["level"] == "breach" for g in issues):
+        guard = "BREACH: " + "; ".join(f"{g['label']} {g['value']} vs limit {g['limit']}" for g in issues if g["level"] == "breach")
+    elif issues:
+        guard = "Within limits; near the limit: " + ", ".join(g["label"].lower() for g in issues) + "."
     else:
-        lines = []
+        guard = "All within limits. No breaches, no halts."
+    if paused:
+        guard += " Trading is PAUSED by rule."
+
+    def dd(x: str | None) -> str:
+        try:
+            return date.fromisoformat(x).strftime("%a %d %b")
+        except Exception:
+            return x or "—"
+
+    def m0(x) -> str:
+        return "—" if x is None else (f"-${abs(x):,.0f}" if x < 0 else f"${x:,.0f}")
+
+    def pc(x, base_) -> str:
+        return "—" if x is None or not base_ else f"{x / base_ * 100:.1f}%"
+
+    exit_words = {"take_profit": "Take-profit reached", "time_exit": "Sold at its holding deadline",
+                  "stop_loss": "Stop-loss triggered", "pilot_end": "Sold at the end of the pilot",
+                  "rule_change": "Sold after a rule change", "rule_change_close": "Sold on an emailed instruction",
+                  "rule_change_close_all": "Sold on an emailed instruction to close all", "trim_over_cap": "Sold to respect the per-stock cap"}
+
+    day_label = d.strftime("%a %d %b")
+    if quiet:
+        tail = f"Quiet day, 0 trades, {len(open_t)} open"
+    else:
+        tail = f"{len(bought)} bought, {len(sold)} sold, {len(open_t)} open"
+    subject = f"Anchorline Pilot | {day_label} | {m0(eq)} ({_pct(total / base * 100) if acct else '—'}) | {tail}"
+    headline = tail
+
+    # blocks: (heading, kind, payload) with kind in para | bullets | table
+    blocks: list[tuple[str, str, object]] = []
+    blocks.append(("At a glance", "table", (None, [
+        ["Portfolio value", f"{_money(eq)} ({'+' if (total or 0) >= 0 else ''}{_money(total)}, {_pct(total / base * 100) if acct else '—'} since start)"],
+        ["Last session", f"{_money(day_chg)} ({_pct(day_chg / last_eq * 100) if acct and last_eq else '—'})"],
+        ["Completed trades", f"{len(closed_all)} of {target} target ({wins} won, {len(closed_all) - wins} lost)"],
+        ["Open positions", f"{len(open_t)}, holding {m0(held_val)} ({pc(held_val, eq)})"],
+        ["Cash", f"{m0(cash)} ({pc(cash, eq)}), " + ("above" if acct and cash / eq * 100 >= p['cash_floor_pct'] else "BELOW")
+         + f" the {p['cash_floor_pct']:g}% floor" if acct else "—"],
+        ["Guardrails", guard],
+    ])))
+
+    if quiet:
+        q = [f"No trades since the last report. {screened} news items were screened and none cleared every check."]
+        if closest:
+            q.append(f"Closest: {closest['ticker']} ({(closest['event_type'] or 'event').replace('_', ' ')}, "
+                     f"confidence {closest['combined']:.2f}, below the {p['min_combined_confidence']:g} threshold or failed a check). "
+                     "Standing aside is the correct outcome when no news qualifies.")
+        blocks.append(("1. Trades since the last report", "bullets", q))
+    else:
+        tl_ = []
         for t in bought:
-            lines.append(f"BOUGHT {t['qty']} {t['ticker']} at {_money(t['entry_price'])} (~{t['position_pct'] or 0:.1f}% of portfolio), "
-                         f"{t['event_type']}, confidence {t['combined']:.2f}. Reason: {t['reason']} News: {t['news_url']}")
+            notional = (t["qty"] or 0) * (t["entry_price"] or 0)
+            tl_.append(f"BOUGHT {t['ticker']}: {t['qty']} sh at {_money(t['entry_price'])} ({m0(notional)}, {t['position_pct'] or 0:.1f}%). "
+                       f"{t['reason']} Confidence {t['combined']:.2f} ({S.source_label(t['source_key'])}, trust {t['trust_at_entry'] or 0:.2f}). "
+                       f"Source: {t['news_url']} | Stop {_money(t['stop_price'])} (-{p['stop_loss_pct']:g}%) | Sell by close {dd(t['deadline'])}.")
         for t in sold:
-            lines.append(f"SOLD {t['qty']} {t['ticker']} at {_money(t['exit_price'])} ({t['exit_reason']}): "
-                         f"{_pct(t['return_pct'])}, {_money(t['pnl'])}. Original news: {t['news_url']}")
-        sec.append(("What was bought and sold", lines))
-    if planned:
-        sec.append(("Planned for today's open (subject to live risk checks)", [
-            f"{x['ticker']}: {x['event_type']}, combined confidence {x['combined']:.2f}. {x['reason']} News: {x['news_url']}" for x in planned]))
-    ol = []
-    for t in open_t:
+            tl_.append(f"SOLD {t['ticker']}: {t['qty']} sh at {_money(t['exit_price'])}, {_pct(t['return_pct'])} ({_money(t['pnl'])}). "
+                       f"{exit_words.get(t['exit_reason'], (t['exit_reason'] or '').replace('_', ' ').capitalize())}. Original news: {t['news_url']}")
+        blocks.append(("1. Trades since the last report", "bullets", tl_))
+
+    rows = []
+    for t in sorted(open_t, key=lambda t: t["deadline"] or ""):
         pos = pos_by.get(t["ticker"])
         upl = float(pos["unrealized_pl"]) if pos else None
         uplpc = float(pos["unrealized_plpc"]) * 100 if pos else None
-        ol.append(f"{t['ticker']}: {t['qty']} sh, entered {t['entry_date']} at {_money(t['entry_price'])}, "
-                  f"P/L {_money(upl)} ({_pct(uplpc)}), must be sold by close of {t['deadline']}, stop {_money(t['stop_price'])}.")
-    sec.append(("Earlier trades: open positions", ol or ["No open positions."]))
-    cl = [f"{t['ticker']}: {_pct(t['return_pct'])} ({_money(t['pnl'])}), {t['exit_reason']}, closed {S.iso(t['exit_at'])[:10]}"
-          for t in closed_all[:15]]
-    sec.append(("Earlier trades: closed", cl or ["No closed trades yet."]))
-    if acct:
-        g = S.gauges(acct, positions)
-        sec.append(("Cash and exposure vs limits", [f"{x['label']}: {x['value']}{'%' if x['unit'] == '%' else ''} "
-                                                    f"(limit {x['limit']}{'%' if x['unit'] == '%' else ''}) - {x['level'].upper()}" for x in g]))
-    sec.append((f"Active rules (version {rv['version']})", [
-        f"Max {p['max_position_pct']}% per stock (entries up to {p['entry_position_pct']}%), cash floor {p['cash_floor_pct']}%, "
-        f"invested cap {p['max_gross_exposure_pct']}%, max {p['max_open_positions']} positions, stop-loss {p['stop_loss_pct']}%, "
-        f"take-profit {p['take_profit_pct']}%, sell within {p['max_hold_days']} trading days (planned {p['planned_hold_days']}), "
-        f"daily drawdown halt {p['daily_drawdown_halt_pct']}%, min confidence {p['min_combined_confidence']}, "
-        f"max {p['max_new_trades_per_day']} new trades/day."
-        + (f" Excluded sectors: {', '.join(p['excluded_sectors'])}." if p.get("excluded_sectors") else "")
-        + (f" Excluded tickers: {', '.join(p['excluded_tickers'])}." if p.get("excluded_tickers") else "")
-        + ("" if p.get("trading_enabled", True) else " TRADING PAUSED by rule."),
-    ] + [f"Change received and applied (v{r['version']}, {S.iso(r['created_at'])[:16]} UTC, from '{r['email_subject']}'): {r['summary']}"
-         for r in rule_changes]))
-    ext = [m for m in mail_rows if not m["verified"]]
-    own = [m for m in mail_rows if m["verified"]]
-    mails = [f"From assessor: '{m['subject']}' -> {m['action']}" for m in own] + \
-            [f"From {m['from_addr']}: '{m['subject']}' - received, not acted on" for m in ext]
-    sec.append(("Emails received", mails or ["No new emails."]))
-    sec.append(("Source trust changes", [x["reason"] + f" [{x['source_key']}]" for x in tl] or ["No trades closed, so no trust changes."]))
-    if cost_today:
-        sec.append(("Running cost", [f"{cost_today['date']}: LLM ${cost_today['llm']:.2f} ({cost_today['llm_calls']} calls), "
-                                     f"hosting ${cost_today['hosting']:.2f}, data ${cost_today['data']:.2f}. Cumulative ${cum:.2f}."
-                                     + (f" Cost per completed trade ${cum / len(closed_all):.2f}." if closed_all else "")]))
-    sec.append(("Errors and skipped steps", [f"{e['level'].upper()}: {e['message'][:200]}" for e in errors] or ["None."]))
-    nxt = sorted(open_t, key=lambda t: t["deadline"] or "")
-    sec.append(("Next 3-day exits due", [f"{t['ticker']} by close of {t['deadline']}" for t in nxt] or ["None."]))
+        w = float(pos["market_value"]) / eq * 100 if pos and eq else (t["position_pct"] or 0)
+        rows.append([t["ticker"], f"{dd(t['entry_date'])}, {_money(t['entry_price'])}", f"{w:.1f}%",
+                     f"{m0(upl)} ({_pct(uplpc)})", _money(t["stop_price"]), dd(t["deadline"])])
+    blocks.append(("2. Open positions", "table", (["Stock", "Entered", "Size", "P/L", "Stop", "Must sell by"], rows))
+                  if rows else ("2. Open positions", "bullets", ["No open positions."]))
 
-    text = f"{subject}\n\n" + "\n\n".join(f"{h}\n" + "\n".join(f"- {ln}" for ln in lines) for h, lines in sec) + \
-           "\n\nThis is a paper-trading pilot. No real money is involved. Not investment advice.\nAnchorline Pilot (automated)"
-    html = ("<div style='font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:720px;color:#111;line-height:1.45'>"
-            f"<h2 style='margin:0 0 4px'>Anchorline Pilot: {H.escape(d.strftime('%a %d %b %Y'))}</h2>"
-            f"<p style='margin:0 0 16px;color:#444'>{H.escape(headline)}</p>")
-    for h, lines in sec:
-        html += f"<h3 style='margin:18px 0 6px;font-size:15px;border-bottom:1px solid #ddd'>{H.escape(h)}</h3><ul style='margin:0;padding-left:18px'>"
-        for ln in lines:
-            esc = H.escape(ln)
-            for word in ln.split():
-                if word.startswith("http"):
-                    esc = esc.replace(H.escape(word), f"<a href='{H.escape(word)}'>{H.escape(word[:60])}…</a>")
-            html += f"<li style='margin:3px 0'>{esc}</li>"
-        html += "</ul>"
-    html += "<p style='color:#666;font-size:12px;margin-top:20px'>Paper-trading pilot. No real money. Not investment advice.</p></div>"
+    plan = [f"{x['ticker']}: {(x['event_type'] or 'event').replace('_', ' ')}, confidence {x['combined']:.2f}. {x['reason']} "
+            f"Bought at the open only if live risk and anti-chase checks still pass. News: {x['news_url']}" for x in planned]
+    if screened or rejected:
+        top = ", ".join(f"{n} {k}" for k, n in sorted(why.items(), key=lambda kv: -kv[1])[:4])
+        plan.append(f"{screened} news items screened since the last report; {len(rejected)} candidates rejected"
+                    + (f" ({top})." if top else "."))
+    blocks.append(("3. Today's plan (subject to live checks at the open)", "bullets", plan or ["No candidates queued for the open."]))
+
+    ins = []
+    for m in mail_rows:
+        when = m["received_at"].astimezone(now_et().tzinfo).strftime("%d %b %H:%M ET") if m.get("received_at") else ""
+        who = m["from_addr"].split("@")[0]
+        if m["verified"]:
+            ins.append(f"'{m['subject']}' ({who}, {when}): {m['action']}.")
+        else:
+            ins.append(f"'{m['subject']}' ({who}, {when}): received, not acted on.")
+    ins += [f"Rules v{r['version']} in force: {r['summary']}" for r in rule_changes]
+    ins.append(f"Active rules v{rv['version']}: max {p['max_position_pct']:g}% per stock, stop-loss {p['stop_loss_pct']:g}%, "
+               f"sell within {p['max_hold_days']} trading days, cash floor {p['cash_floor_pct']:g}%, invested cap "
+               f"{p['max_gross_exposure_pct']:g}%, min confidence {p['min_combined_confidence']:g}."
+               + (f" Excluded: {', '.join((p.get('excluded_sectors') or []) + (p.get('excluded_tickers') or []))}."
+                  if (p.get('excluded_sectors') or p.get('excluded_tickers')) else ""))
+    blocks.append(("4. Instructions and rules", "bullets", ins))
+
+    blocks.append(("5. Learning", "bullets",
+                   [f"{S.source_label(x['source_key'])} trust {x['old']:.2f} -> {x['new']:.2f}: {x['reason']}" for x in tl]
+                   or ["No trades closed since the last report, so source trust is unchanged."]))
+
+    ce = []
+    if cost_today:
+        ce.append(f"AI cost {cost_today['date']}: ${cost_today['llm']:.2f} ({cost_today['llm_calls']} calls). "
+                  f"Pilot total ${cum:.2f}" + (f", ${cum / len(closed_all):.2f} per completed trade." if closed_all else "."))
+    ce += [f"{e['level'].upper()}: {e['message'][:180]}" for e in errors[:6]] or ["Exceptions: none."]
+    blocks.append(("6. Cost and exceptions", "bullets", ce))
+
+    nxt = sorted(open_t, key=lambda t: t["deadline"] or "")
+    exits = " | ".join(f"{t['ticker']} by {dd(t['deadline'])} close" for t in nxt) or "None."
+
+    # ---- plain text ----
+    def text_block(h, kind, payload):
+        if kind == "table":
+            head, rws = payload
+            out = []
+            if head:
+                out.append(" | ".join(head))
+            out += [" | ".join(str(c) for c in r) if head else f"{r[0]}: {r[1]}" for r in rws]
+            return f"{h}\n" + "\n".join(f"  {x}" for x in out)
+        return f"{h}\n" + "\n".join(f"- {x}" for x in payload)
+
+    intro = "Good morning,\n\nHere is the position going into today's US open" + (f" ({market})." if market and market != "unknown" else ".")
+    footer = ("Anchorline Pilot (automated)\nPaper-trading pilot on an Alpaca paper account: no real money is involved. "
+              "Not investment advice.\nLive dashboard: https://anchorline-pilot-kappa.vercel.app")
+    text = f"{intro}\n\n" + "\n\n".join(text_block(*b_) for b_ in blocks) + f"\n\nNext exits due: {exits}\n\n{footer}"
+
+    # ---- HTML ----
+    def link(ln: str) -> str:
+        esc = H.escape(ln)
+        for word in ln.split():
+            w = word.rstrip(".,)")
+            if w.startswith("http"):
+                short = w.split("//", 1)[-1][:56]
+                esc = esc.replace(H.escape(w), f"<a href='{H.escape(w)}' style='color:#0f766e'>{H.escape(short)}</a>", 1)
+        for tag in ("BOUGHT ", "SOLD "):
+            if ln.startswith(tag):
+                esc = f"<b>{esc[:len(tag)]}{H.escape(ln[len(tag):].split(':')[0])}</b>" + esc[len(tag) + len(ln[len(tag):].split(':')[0]):]
+        return esc
+
+    td = "padding:6px 10px;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:14px"
+    html = ("<div style='font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:720px;color:#111827;line-height:1.5'>"
+            f"<p style='margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#0f766e'>Anchorline Pilot · {H.escape(d.strftime('%A %d %B %Y'))}</p>"
+            f"<h2 style='margin:0 0 14px;font-size:20px'>{H.escape(headline)}</h2>"
+            "<p style='margin:0 0 16px'>Good morning,<br>Here is the position going into today's US open.</p>")
+    for h, kind, payload in blocks:
+        html += f"<h3 style='margin:22px 0 8px;font-size:15px;color:#0f172a;border-bottom:2px solid #0f766e;padding-bottom:4px'>{H.escape(h)}</h3>"
+        if kind == "table":
+            head, rws = payload
+            html += "<table style='border-collapse:collapse;width:100%'>"
+            if head:
+                html += "<tr>" + "".join(f"<th style='{td};text-align:left;color:#6b7280;font-weight:600'>{H.escape(c)}</th>" for c in head) + "</tr>"
+                for r in rws:
+                    html += "<tr>" + "".join(f"<td style='{td}'>{H.escape(str(c))}</td>" for c in r) + "</tr>"
+            else:
+                for r in rws:
+                    html += f"<tr><td style='{td};color:#6b7280;width:34%'>{H.escape(r[0])}</td><td style='{td};font-weight:600'>{H.escape(r[1])}</td></tr>"
+            html += "</table>"
+        else:
+            html += "<ul style='margin:0;padding-left:18px'>" + "".join(f"<li style='margin:4px 0'>{link(x)}</li>" for x in payload) + "</ul>"
+    html += (f"<p style='margin:20px 0 0'><b>Next exits due:</b> {H.escape(exits)}</p>"
+             "<p style='color:#6b7280;font-size:12px;margin-top:22px;border-top:1px solid #e5e7eb;padding-top:10px'>"
+             "Anchorline Pilot (automated) · Paper-trading pilot on an Alpaca paper account: no real money is involved. "
+             "Not investment advice. · <a href='https://anchorline-pilot-kappa.vercel.app' style='color:#0f766e'>Live dashboard</a></p></div>")
     return {"subject": subject, "text": text, "html": html, "email_ids": [m["id"] for m in mail_rows]}
 
 

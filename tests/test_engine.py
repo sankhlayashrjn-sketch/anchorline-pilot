@@ -123,8 +123,11 @@ def test_report_quiet_day(fake_broker):
     from app.reports.daily import build
     clock.set_now(datetime(2026, 12, 14, 13, 45, tzinfo=timezone.utc))
     r = build(fake_broker)
-    assert "Quiet day" in r["subject"] and "2026-12-14" in r["subject"]
-    assert "Nothing was bought or sold" in r["text"] and "Active rules" in r["text"]
+    assert "Quiet day" in r["subject"] and "Mon 14 Dec" in r["subject"] and r["subject"].startswith("Anchorline Pilot | ")
+    assert "No trades since the last report" in r["text"] and "Active rules" in r["text"]
+    for h in ("At a glance", "1. Trades", "2. Open positions", "3. Today's plan", "4. Instructions", "5. Learning",
+              "6. Cost and exceptions", "Next exits due", "no real money"):
+        assert h in r["text"], h
     assert "<html" not in r["text"] and "<h2" in r["html"]
 
 
