@@ -52,6 +52,14 @@ def external_tick(x_tick_token: str | None = Header(None), authorization: str | 
     s = settings()
     supplied = x_tick_token or token or (authorization or "").removeprefix("Bearer ").strip()
     valid = [v for v in (s.tick_token, os.environ.get("CRON_SECRET")) if v]
+    # Neon scheduled timer: its key lives only in the database (kv "timer_token"), never in code or chat.
+    if supplied and valid:
+        try:
+            tt = (kv_get("timer_token") or {}).get("token")
+            if tt:
+                valid.append(tt)
+        except Exception:
+            pass
     if valid and not any(hmac.compare_digest(supplied, v) for v in valid):
         raise HTTPException(401, "bad token")
     from .engine.scheduler import tick

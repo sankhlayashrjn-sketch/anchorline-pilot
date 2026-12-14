@@ -82,3 +82,15 @@ def test_trade_cap_via_settings(client):
     assert test_cap() == 250
     d = client.put("/api/settings/trading", json={"order_cap_usd": None}, headers=h).json()
     assert d["trading"]["order_cap"]["usd"] is None and test_cap() == 0
+
+
+def test_tick_accepts_timer_token_from_db(client, monkeypatch):
+    from app.db import kv_set
+    import app.engine.scheduler as S
+    monkeypatch.setenv("TICK_TOKEN", "env-token")
+    from app.config import settings
+    settings.cache_clear() if hasattr(settings, "cache_clear") else None
+    monkeypatch.setattr(S, "tick", lambda: {"done": []})
+    kv_set("timer_token", {"token": "db-timer-token"})
+    assert client.get("/api/tick", headers={"X-Tick-Token": "db-timer-token"}).status_code == 200
+    assert client.get("/api/tick", headers={"X-Tick-Token": "wrong"}).status_code == 401
