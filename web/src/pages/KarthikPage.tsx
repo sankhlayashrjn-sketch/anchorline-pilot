@@ -62,7 +62,7 @@ export default function KarthikPage() {
               <Tabs idPrefix="ov" label="Details" value={tab} onChange={setTab} tabs={[
                 { value: "risk", label: "Risk", badge: risk && risk.level !== "ok" ? <><span className={cn("h-2 w-2 rounded-full", risk.level === "warn" ? "bg-warn" : "bg-neg")} aria-hidden /><span className="sr-only">({LEVEL[risk.level].text})</span></> : null },
                 { value: "activity", label: "Activity", badge: <Count n={d.activity.length} /> },
-                { value: "rules", label: "Rules & inbox", badge: <span className="text-2xs font-semibold text-subtle tnum">v{d.rules.active.version}</span> },
+                { value: "rules", label: "Rules & inbox" },
                 { value: "sources", label: "Source trust" },
                 { value: "costs", label: "Costs" },
               ]} />

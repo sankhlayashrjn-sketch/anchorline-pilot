@@ -57,6 +57,9 @@ def validate_change(changes: dict) -> tuple[dict, list[str]]:
             except (TypeError, ValueError):
                 problems.append(f"{k}: '{v}' is not a number")
                 continue
+            if fv != fv or fv in (float("inf"), float("-inf")):   # NaN / infinity would slip past the bounds check
+                problems.append(f"{k}: '{v}' is not a usable number")
+                continue
             if fv < lo or fv > hi:
                 problems.append(f"{k}={v} is outside the hard bounds [{lo}, {hi}]; applied {min(max(fv, lo), hi)}")
                 fv = min(max(fv, lo), hi)
@@ -78,7 +81,14 @@ def validate_change(changes: dict) -> tuple[dict, list[str]]:
             else:
                 problems.append(f"{k}: '{v}' must be HH:MM ET within market hours")
         elif k in BOOL_RULES:
-            ok[k] = bool(v)
+            if isinstance(v, bool):
+                ok[k] = v
+            elif str(v).strip().lower() in ("false", "off", "no", "0", "pause", "paused"):
+                ok[k] = False
+            elif str(v).strip().lower() in ("true", "on", "yes", "1", "resume"):
+                ok[k] = True
+            else:
+                problems.append(f"{k}: '{v}' is not on/off")
         else:
             problems.append(f"{k}: not a changeable rule")
     # Cross-field sanity: entry size can never exceed the per-stock cap.
@@ -101,7 +111,7 @@ def apply_change(changes: dict, source: str, summary: str, email_id: int | None 
     with engine().begin() as c:
         c.execute(insert(rules).values(version=v, params=new_params, created_at=utcnow(), source=source,
                                        email_id=email_id, email_subject=email_subject, summary=summary))
-    log_event("rule_change", f"Rules v{v} applied: {summary}", data={"changes": changes, "source": source})
+    log_event("rule_change", f"Rule change applied: {summary}", data={"changes": changes, "source": source})
     return {"version": v, "params": new_params}
 
 

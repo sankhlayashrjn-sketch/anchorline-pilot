@@ -119,3 +119,11 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   all). Anything about the system design (news sources, AI model, schedules, reports, email settings, dashboard,
   code) is refused and listed in the reply and the daily report. Enforced twice: in the AI prompt and in code
   (`EMAIL_RULE_KEYS`), so a mis-read email still cannot change anything else.
+- **Rules stress test (14 Dec 2026)**: `evals/rules_eval.py` runs 36 emails (normal, out-of-bounds, forbidden,
+  system-design, injection, spoofed senders) through the real inbox handler with Gemini and with the fallback
+  parser, checking invariants after every email. Gaps found and fixed: holding period could be set to 5 days by
+  email (hard bound now 1-3, per the brief); a new exclusion replaced earlier ones (now additive, removal only on
+  an explicit "may trade X again"); "NaN"/infinity slipped past bounds; the text "false" read as true for
+  pause/resume; the fallback parser missed several common phrasings. Result: 36/36 on both parsers, plus a
+  5,000-case fuzz test of rule changes in the unit suite. Rule version numbers were removed from the dashboard,
+  replies and report (owner request).

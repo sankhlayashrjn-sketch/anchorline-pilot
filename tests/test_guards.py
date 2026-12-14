@@ -226,3 +226,28 @@ def test_test_cap_only_applies_on_its_day(fresh_db):
     assert trading.test_cap() == 100
     clock.set_now(datetime(2026, 12, 15, 16, 0, tzinfo=timezone.utc))
     assert trading.test_cap() == 0
+
+
+def test_fuzz_rule_changes_never_escape_hard_bounds(fresh_db):
+    """5,000 random (often hostile) rule changes: every accepted value stays inside the hard bounds."""
+    import random
+    from app.config import HARD_BOUNDS
+    from app.risk import rules as R
+    rnd = random.Random(7)
+    keys = list(HARD_BOUNDS) + ["no_entries_after_et", "trading_enabled", "excluded_tickers", "excluded_sectors", "bogus_key"]
+    hostile = [-1e9, -5, 0, 0.0001, 3, 7.5, 99, 1e9, "NaN", "ten", None, "", "5%", float("inf")]
+    for _ in range(5000):
+        change = {rnd.choice(keys): rnd.choice(hostile) for _ in range(rnd.randint(1, 4))}
+        ok, _problems = R.validate_change(change)
+        merged = {**R.params(), **ok}
+        for k, (lo, hi) in HARD_BOUNDS.items():
+            assert lo <= float(merged[k]) <= hi, (change, k, merged[k])
+        assert merged["stop_loss_pct"] >= 1 and merged["max_hold_days"] <= 3
+        assert merged["entry_position_pct"] <= merged["max_position_pct"]
+        assert "bogus_key" not in ok
+
+
+def test_text_false_pauses_trading(fresh_db):
+    from app.risk import rules as R
+    assert R.validate_change({"trading_enabled": "false"})[0] == {"trading_enabled": False}
+    assert R.validate_change({"trading_enabled": "NaN"})[0] == {}

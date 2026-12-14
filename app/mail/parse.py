@@ -116,7 +116,8 @@ def fallback_rule_parse(text: str) -> tuple[dict, bool]:
     t = text.lower()
     ch: dict = {}
     num = r"(\d+(?:\.\d+)?)"
-    m = re.search(rf"(?:max(?:imum)?|cap|limit|no (?:single )?stock|no position).{{0,40}}?(?:position|per stock|single stock|any (?:one )?stock|of the portfolio).{{0,25}}?{num}\s*%", t) \
+    m = re.search(rf"{num}\s*%\s*(?:max(?:imum)?\s*)?(?:per|a|each|in any one|for any one)\s*(?:stock|position|name|ticker)", t) \
+        or re.search(rf"(?:max(?:imum)?|cap|limit|no (?:single )?stock|no position).{{0,40}}?(?:position|per stock|single stock|any (?:one )?stock|of the portfolio).{{0,25}}?{num}\s*%", t) \
         or re.search(rf"(?:position|per stock|single stock)s?.{{0,30}}?(?:to|at|of|max(?:imum)?|cap(?:ped)?(?: at)?)\s*{num}\s*%", t)
     if m:
         ch["max_position_pct"] = float(m.group(1))
@@ -126,7 +127,7 @@ def fallback_rule_parse(text: str) -> tuple[dict, bool]:
     m = re.search(r"hold.{0,40}?(?:max(?:imum)?|no more than|at most|up to|within)?\s*(\d)\s*(?:trading )?days?", t)
     if m:
         ch["max_hold_days"] = int(m.group(1))
-    m = re.search(rf"cash.{{0,40}}?{num}\s*%", t)
+    m = re.search(rf"cash.{{0,40}}?{num}\s*%", t) or re.search(rf"{num}\s*%.{{0,40}}?\bin cash\b", t)
     if m:
         ch["cash_floor_pct"] = float(m.group(1))
     m = re.search(r"(?:max(?:imum)?|no more than|at most|limit(?: of)?)\s*(\d+)\s*(?:new )?trades?\s*(?:per|a|each)\s*day", t)
@@ -144,7 +145,7 @@ def fallback_rule_parse(text: str) -> tuple[dict, bool]:
             excl.append(s)
     if excl:
         ch["excluded_sectors"] = sorted(set(excl))
-    m = re.findall(r"(?:avoid|exclude|do not (?:buy|trade)|don't (?:buy|trade)|no)\s+\$?([A-Z]{2,5})\b", text)
+    m = re.findall(r"(?i:avoid|exclude|do not (?:buy|trade)|don't (?:buy|trade)|no)\s+\$?([A-Z]{2,5})\b", text)
     tick = [x for x in m if x.isupper() and x not in {"AI", "US", "ET", "IST", "NO"}]
     if tick:
         ch["excluded_tickers"] = sorted(set(tick))
@@ -152,5 +153,29 @@ def fallback_rule_parse(text: str) -> tuple[dict, bool]:
         ch["trading_enabled"] = False
     elif re.search(r"\b(resume|restart|re-enable)\s+trading\b", t):
         ch["trading_enabled"] = True
+    m = re.search(r"(?:no new (?:entries|trades|buys|positions)|stop (?:buying|entering)|don't buy|do not buy)\s*(?:anything\s*)?after\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?", t)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2) or 0)
+        if (m.group(3) or "").startswith("p") and h < 12:
+            h += 12
+        ch["no_entries_after_et"] = f"{h:02d}:{mi:02d}"
     close_all = bool(re.search(r"\b(close|sell|liquidate|exit)\s+(all|every|everything)\b", t))
     return ch, close_all
+
+
+SYSTEM_DESIGN_WORDS = [
+    (r"news ?source|data ?source|sec filings|edgar|benzinga|press wires?|rss|feeds?\b", "news or data sources"),
+    (r"\b(ai|llm|gpt|gemini|claude|model|prompt)\b", "the AI model or prompts"),
+    (r"\b(report|email|recipient|mailbox|inbox|cc|bcc)\b.{0,40}\b(time|send|add|remove|address|recipient|at \d)", "reports or email settings"),
+    (r"\b(dashboard|ui|colou?rs?|theme|website|page)\b", "the dashboard"),
+    (r"\b(schedule|every \d+ (?:minutes?|seconds?)|cron|timer|heartbeat|server|code|database|deploy)\b", "schedules or infrastructure"),
+]
+
+
+def fallback_scope(text: str) -> tuple[list[str], list[str]]:
+    """Fallback for the LLM: (tickers to sell now, system-design requests to refuse)."""
+    close = re.findall(r"(?i:sell|close|exit|dump)\s+(?i:our\s+|the\s+|my\s+)?\$?([A-Z]{1,5})\b", text)
+    close = sorted({x for x in close if x not in {"ALL", "AI", "US", "ET", "IST", "THE", "OUR"}})
+    t = text.lower()
+    design = [f"system design: {label} cannot be changed by email" for pat, label in SYSTEM_DESIGN_WORDS if re.search(pat, t)]
+    return close, design

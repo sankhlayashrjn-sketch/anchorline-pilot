@@ -25,8 +25,8 @@ HARD_BOUNDS: dict[str, tuple[float, float]] = {
     "max_open_positions": (0, 20),
     "stop_loss_pct": (1.0, 10.0),          # stop can never be removed
     "take_profit_pct": (1.0, 50.0),
-    "max_hold_days": (1, 5),
-    "planned_hold_days": (1, 5),
+    "max_hold_days": (1, 3),               # brief: every position sold within 3 trading days
+    "planned_hold_days": (1, 3),
     "daily_drawdown_halt_pct": (0.5, 10.0),
     "min_combined_confidence": (0.2, 0.95),
     "max_new_trades_per_day": (0, 20),

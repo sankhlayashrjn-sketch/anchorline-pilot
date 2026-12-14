@@ -22,7 +22,7 @@ export function RulesPanel({ rules }: { rules: Rules }) {
   const prev = rules.history.find((h) => h.version === a.version - 1);
   return (
     <Card aria-labelledby="rules-title">
-      <CardHeader id="rules-title" title={<span className="flex items-center gap-2">Active rules <Badge tone="accent">v{a.version}</Badge></span>}
+      <CardHeader id="rules-title" title="Active rules"
         desc={a.email_subject ? <>Changed by email: <span className="text-ink">“{a.email_subject}”</span></> : a.summary}
         right={<Segmented label="Rules view" value={tab} onChange={setTab} options={[{ value: "params", label: "Parameters" }, { value: "history", label: `History (${rules.history.length})` }]} />} />
       {tab === "params" ? (
@@ -51,7 +51,7 @@ export function RulesPanel({ rules }: { rules: Rules }) {
           {rules.history.map((r) => (
             <li key={r.version} className="relative border-l border-line pb-4 pl-5 last:pb-0">
               <span className={cn("absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface", r.version === a.version ? "bg-accent" : "bg-line")} aria-hidden />
-              <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">v{r.version}</span>{r.version === a.version && <Badge tone="accent">active</Badge>}<span className="text-xs text-muted">{fmtDateTime(r.created_at, tz)} · {r.source}</span></div>
+              <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">{r.version === 1 ? "Starting rules" : `Change ${r.version - 1}`}</span>{r.version === a.version && <Badge tone="accent">active</Badge>}<span className="text-xs text-muted">{fmtDateTime(r.created_at, tz)} · {r.source}</span></div>
               <p className="mt-0.5 text-sm">{r.summary}</p>
               {r.email_subject && <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted"><Mail className="h-3.5 w-3.5" aria-hidden />“{r.email_subject}”</p>}
             </li>

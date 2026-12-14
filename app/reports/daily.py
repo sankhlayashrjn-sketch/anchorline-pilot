@@ -181,8 +181,8 @@ def build(b, report_date: date | None = None) -> dict:
             ins.append(f"'{m['subject']}' ({who}, {when}): {m['action']}.")
         else:
             ins.append(f"'{m['subject']}' ({who}, {when}): received, not acted on.")
-    ins += [f"Rules v{r['version']} in force: {r['summary']}" for r in rule_changes]
-    ins.append(f"Active rules v{rv['version']}: max {p['max_position_pct']:g}% per stock, stop-loss {p['stop_loss_pct']:g}%, "
+    ins += [f"Rule change in force: {r['summary']}" for r in rule_changes]
+    ins.append(f"Active rules: max {p['max_position_pct']:g}% per stock, stop-loss {p['stop_loss_pct']:g}%, "
                f"sell within {p['max_hold_days']} trading days, cash floor {p['cash_floor_pct']:g}%, invested cap "
                f"{p['max_gross_exposure_pct']:g}%, min confidence {p['min_combined_confidence']:g}."
                + (f" Excluded: {', '.join((p.get('excluded_sectors') or []) + (p.get('excluded_tickers') or []))}."

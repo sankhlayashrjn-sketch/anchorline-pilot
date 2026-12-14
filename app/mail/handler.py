@@ -50,10 +50,22 @@ def _reply(msg: Message, text: str) -> None:
 
 def status_snapshot() -> str:
     p = R.params()
-    return (f"Active rules v{R.active()['version']}: max {p['max_position_pct']}% per stock, "
+    return (f"Active rules: max {p['max_position_pct']}% per stock, "
             f"cash floor {p['cash_floor_pct']}%, stop-loss {p['stop_loss_pct']}%, "
             f"exit within {p['max_hold_days']} trading days, max {p['max_open_positions']} positions, "
             f"trading {'enabled' if p['trading_enabled'] else 'paused'}.")
+
+
+def _merge_exclusions(ch: dict, include_tickers: list[str], include_sectors: list[str]) -> None:
+    """Emailed exclusions ADD to the current lists (a new 'avoid NVDA' must not drop an earlier 'avoid TSLA');
+    only an explicit 'may trade X again' removes a name."""
+    cur = R.params()
+    for key, inc in (("excluded_tickers", {t.strip().upper() for t in include_tickers}),
+                     ("excluded_sectors", {t.strip().lower() for t in include_sectors})):
+        if key in ch or inc:
+            norm = str.upper if key == "excluded_tickers" else str.lower
+            merged = {norm(x) for x in (cur.get(key) or [])} | {norm(x) for x in (ch.get(key) or [])}
+            ch[key] = sorted(merged - inc)
 
 
 def interpret_change(subject: str, body: str) -> dict:
@@ -61,7 +73,9 @@ def interpret_change(subject: str, body: str) -> dict:
     from ..analysis.llm import LLMUnavailable, extract_rule_change
     try:
         x = extract_rule_change(subject, body)
-        return {"changes": x.changes() if x.is_condition_change else {}, "close_all": x.close_all_positions,
+        ch = x.changes() if x.is_condition_change else {}
+        _merge_exclusions(ch, x.include_tickers or [], x.include_sectors or [])
+        return {"changes": ch, "close_all": x.close_all_positions,
                 "close_tickers": [t.strip().upper() for t in (x.close_tickers or []) if t and t.strip()],
                 "unsupported": x.unsupported_requests, "ambiguous": x.ambiguous,
                 "interpretation": x.interpretation, "parser": "llm"}
@@ -69,8 +83,12 @@ def interpret_change(subject: str, body: str) -> dict:
         log_event("error", f"Rule-change LLM unavailable ({e}); using deterministic parser", level="warn")
     except Exception as e:
         log_event("error", f"Rule-change LLM error {type(e).__name__}; using deterministic parser", level="warn")
+    from .parse import fallback_scope
     ch, close_all = fallback_rule_parse(f"{subject}\n{body}")
-    return {"changes": ch, "close_all": close_all, "close_tickers": [], "unsupported": [], "ambiguous": not ch and not close_all,
+    close_tickers, design = fallback_scope(body)
+    _merge_exclusions(ch, [], [])
+    return {"changes": ch, "close_all": close_all, "close_tickers": [] if close_all else close_tickers, "unsupported": design,
+            "ambiguous": not ch and not close_all and not close_tickers and not design,
             "interpretation": "Parsed with the deterministic fallback parser.", "parser": "regex"}
 
 
@@ -116,7 +134,7 @@ def handle_message(msg: Message) -> dict:
         new = R.apply_change(accepted, source=f"email from {sender}", summary=summary, email_id=eid,
                              email_subject=subject) if accepted else None
         action = "applied"
-        lines.append(f"I have applied this change{' as rules version ' + str(new['version']) if new else ''}: {summary}. "
+        lines.append(f"I have applied this change: {summary}. "
                      "It takes effect from the next decision the system makes.")
         if parsed["ambiguous"]:
             lines.append(f"Parts of the email were open to interpretation; I applied the more conservative reading "
