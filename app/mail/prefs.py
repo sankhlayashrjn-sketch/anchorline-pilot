@@ -22,11 +22,13 @@ def get() -> dict:
     return {
         "sending_enabled": bool(stored.get("sending_enabled", s.mail_send_enabled)),
         "recipients": list(stored.get("recipients", sorted(s.mail_allowed_recipients))),
+        "paused": list(stored.get("paused", [])),   # approved but temporarily not emailed
         "updated_at": stored.get("updated_at"),
     }
 
 
-def update(sending_enabled: bool | None = None, recipients: list[str] | None = None) -> dict:
+def update(sending_enabled: bool | None = None, recipients: list[str] | None = None,
+           paused: list[str] | None = None) -> dict:
     cur = get()
     if recipients is not None:
         clean, seen = [], set()
@@ -40,12 +42,17 @@ def update(sending_enabled: bool | None = None, recipients: list[str] | None = N
         if len(clean) > MAX_RECIPIENTS:
             raise ValueError(f"At most {MAX_RECIPIENTS} recipients")
         cur["recipients"] = clean
+    if paused is not None:
+        cur["paused"] = sorted({(a or "").strip().lower() for a in paused})
+    cur["paused"] = [a for a in cur.get("paused", []) if a in cur["recipients"]]  # drop pauses for removed addresses
     if sending_enabled is not None:
         cur["sending_enabled"] = bool(sending_enabled)
     cur["updated_at"] = utcnow().isoformat()
     kv_set(KEY, cur)
+    paused_note = f", {len(cur['paused'])} paused" if cur["paused"] else ""
     log_event("rule_change", f"Email settings changed from the dashboard: sending "
-                             f"{'ON' if cur['sending_enabled'] else 'OFF'}, {len(cur['recipients'])} approved recipient(s)")
+                             f"{'ON' if cur['sending_enabled'] else 'OFF'}, {len(cur['recipients'])} approved recipient(s)"
+                             f"{paused_note}")
     return cur
 
 
@@ -53,8 +60,11 @@ def can_send_to(addr: str) -> tuple[bool, str]:
     p = get()
     if not p["sending_enabled"]:
         return False, "sending is switched off"
-    if (addr or "").strip().lower() not in p["recipients"]:
+    a = (addr or "").strip().lower()
+    if a not in p["recipients"]:
         return False, "recipient is not on the approved list"
+    if a in p["paused"]:
+        return False, "recipient is paused"
     return True, ""
 
 

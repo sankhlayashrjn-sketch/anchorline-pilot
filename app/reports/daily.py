@@ -154,10 +154,10 @@ def send_daily(b, report_key: str) -> dict:
     sent, problems = 0, []
     if not p["sending_enabled"]:
         problems.append("sending is switched off in Settings")
-    elif not p["recipients"]:
-        problems.append("no approved recipients in Settings")
+    elif not [r for r in p["recipients"] if r not in p["paused"]]:
+        problems.append("no active (unpaused) recipients in Settings")
     else:
-        for to in p["recipients"]:
+        for to in [r for r in p["recipients"] if r not in p["paused"]] or []:
             try:
                 send(to, r["subject"], r["text"], r["html"])
                 sent += 1

@@ -114,8 +114,15 @@ export interface MailSettings {
   mailbox_connected: boolean;
   sending_enabled: boolean;
   recipients: string[];            // masked unless unlocked
+  paused: string[];                // approved, but temporarily not emailed (same masking)
   recipients_masked: boolean;
   assessor: string;
 }
-export interface SettingsResponse { mail: MailSettings; unlocked: boolean; updated_at: string | null }
-export interface MailUpdate { sending_enabled?: boolean; recipients?: string[] }
+export interface TradingSettings {
+  /** Owner's trading budget: the most money that may be invested in total. usd null = no budget. */
+  order_cap: { usd: number | null; date_et: string | null; active_today: boolean; set_at: string | null };
+  today_et: string;
+}
+export interface SettingsResponse { mail: MailSettings; trading: TradingSettings; unlocked: boolean; updated_at: string | null }
+export interface MailUpdate { sending_enabled?: boolean; recipients?: string[]; paused?: string[] }
+export interface TradingUpdate { order_cap_usd: number | null; scope: "today" | "always" }

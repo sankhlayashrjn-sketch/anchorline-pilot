@@ -94,7 +94,9 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   redeploy. Changes need `ADMIN_KEY`, which lives only in environment variables, because the dashboard has no login.
   Wrong keys are rate-limited to 10 an hour. Anyone can open the page, but addresses are masked unless it is unlocked. The
   mailbox address and password are never editable on the web; they stay in env vars (G2). Each change is logged.
-- **Test-run cap (owner, Mon 14 Dec 2026)**: every new order on US trading date 2026-12-14 is capped at $100
-  (whole shares, so a stock priced over $100 cannot be bought that day). The usual minimum position size is
-  waived under the cap. All other guardrails still apply, and the cap switches off by itself from 15 Dec.
-  It is stored in the `kv` table (`test_cap`) and logged in the activity feed.
+- **Trading budget (owner setting)**: Settings → Trading budget sets the most money that may be invested in
+  total at once (open positions + open buy orders), for "today only" (that US trading date) or "every day" until
+  removed. Owner set $100 for Mon 14 Dec 2026 as a test run. Whole shares, so a stock whose one share costs more
+  than what is left is skipped; the usual minimum position size is waived under a budget; every other guardrail
+  still applies. Stored in `kv` (`test_cap`), checked in sizing and again in the final pre-order check.
+- **Paused recipients**: an approved address can be paused in Settings; it gets no email until resumed.

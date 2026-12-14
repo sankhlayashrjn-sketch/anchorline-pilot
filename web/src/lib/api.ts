@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import type { Dashboard, DayExplain, FamilyView, MailUpdate, SettingsResponse, Summary } from "../types";
+import type { Dashboard, DayExplain, FamilyView, MailUpdate, SettingsResponse, Summary, TradingUpdate } from "../types";
 
 /** Error carrying the HTTP status and the API's `{detail}` message, when there is one. */
 export class ApiError extends Error {
@@ -73,6 +73,15 @@ export function useUpdateMail(key: string | null) {
   return useMutation({
     mutationFn: (patch: MailUpdate) =>
       request<SettingsResponse>("/api/settings/mail", { method: "PUT", headers: keyHeader(key), body: JSON.stringify(patch) }),
+    onSuccess: (data) => qc.setQueryData([...SETTINGS_KEY, "unlocked"], data),
+  });
+}
+
+export function useUpdateTrading(key: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: TradingUpdate) =>
+      request<SettingsResponse>("/api/settings/trading", { method: "PUT", headers: keyHeader(key), body: JSON.stringify(patch) }),
     onSuccess: (data) => qc.setQueryData([...SETTINGS_KEY, "unlocked"], data),
   });
 }

@@ -200,17 +200,21 @@ def test_weekday_fallback():
     assert len(weekday_fallback_days(date(2026, 12, 14), date(2026, 12, 20))) == 5
 
 
-def test_test_cap_limits_order_to_100_dollars():
+def test_budget_caps_total_invested_at_100_dollars():
     import app.risk.guards as G2
     from app.config import settings
-    rules = {**settings().default_rules, "max_order_usd": 100}
+    rules = {**settings().default_rules, "max_invested_usd": 100}
     book = G2.Book(equity=100_000, cash=100_000, last_equity=100_000)
-    qty, checks = G2.size_order(book, "ABC", 0.9, 23.40, rules)
-    assert qty == 4 and qty * 23.40 <= 100                      # 4 x $23.40 = $93.60
-    qty, checks = G2.size_order(book, "BIG", 0.9, 250.0, rules)
-    assert qty == 0                                             # one share is over the cap -> no trade
-    qty, _ = G2.size_order(book, "ABC", 0.9, 23.40, {**rules, "max_order_usd": 0})
-    assert qty * 23.40 > 1000                                   # no cap -> normal sizing
+    qty, _ = G2.size_order(book, "ABC", 0.9, 23.40, rules)
+    assert qty == 4                                             # 4 x $23.40 = $93.60 of the $100
+    held = G2.Book(equity=100_000, cash=99_906.40, last_equity=100_000, positions={"ABC": 93.60})
+    qty, _ = G2.size_order(held, "XYZ", 0.9, 5.10, rules)
+    assert qty == 1                                             # only $6.40 left -> 1 share at $5.10
+    assert G2.post_trade_ok(held, "XYZ", 2, 5.10, rules).passed is False   # 2 shares would exceed $100 total
+    qty, _ = G2.size_order(book, "BIG", 0.9, 250.0, rules)
+    assert qty == 0                                             # one share costs more than the budget
+    qty, _ = G2.size_order(book, "ABC", 0.9, 23.40, {**rules, "max_invested_usd": 0})
+    assert qty * 23.40 > 1000                                   # no budget -> normal sizing
 
 
 def test_test_cap_only_applies_on_its_day(fresh_db):

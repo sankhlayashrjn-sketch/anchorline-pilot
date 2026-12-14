@@ -309,11 +309,15 @@ def _key_ok(key: str | None) -> bool:
 
 
 def _settings_view(unlocked: bool) -> dict:
+    from ..engine.trading import get_test_cap
     s, p = settings(), MP.get()
+    show = (lambda a: a) if unlocked else MP.mask
     return {"mail": {"mailbox": MP.mask(s.mail_user), "mailbox_connected": bool(s.mail_user and s.mail_password),
                      "sending_enabled": p["sending_enabled"],
-                     "recipients": p["recipients"] if unlocked else [MP.mask(r) for r in p["recipients"]],
+                     "recipients": [show(r) for r in p["recipients"]],
+                     "paused": [show(r) for r in p["paused"]],
                      "recipients_masked": not unlocked, "assessor": s.assessor_email},
+            "trading": {"order_cap": get_test_cap(), "today_et": today_et().isoformat()},
             "unlocked": unlocked, "updated_at": p["updated_at"]}
 
 
@@ -337,6 +341,7 @@ def unlock(body: UnlockBody):
 class MailBody(BaseModel):
     sending_enabled: bool | None = None
     recipients: list[str] | None = None
+    paused: list[str] | None = None
 
 
 @router.put("/api/settings/mail")
@@ -344,8 +349,28 @@ def put_mail(body: MailBody, x_admin_key: str | None = Header(None)):
     if not _key_ok(x_admin_key):
         raise HTTPException(401, "That key is not correct")
     try:
-        MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients)
+        MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients, paused=body.paused)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    _cache.clear()
+    return _settings_view(True)
+
+
+class TradingBody(BaseModel):
+    order_cap_usd: float | None = None      # None or 0 removes the cap
+    scope: str = "today"                    # "today" = this US trading day only, "always" = until removed
+
+
+@router.put("/api/settings/trading")
+def put_trading(body: TradingBody, x_admin_key: str | None = Header(None)):
+    from ..engine.trading import set_test_cap
+    if not _key_ok(x_admin_key):
+        raise HTTPException(401, "That key is not correct")
+    usd = body.order_cap_usd or 0
+    if usd and not (10 <= usd <= 100_000):
+        raise HTTPException(400, "The budget must be between $10 and $100,000")
+    if body.scope not in ("today", "always"):
+        raise HTTPException(400, "scope must be 'today' or 'always'")
+    set_test_cap(usd or None, today_et().isoformat() if body.scope == "today" else None)
     _cache.clear()
     return _settings_view(True)

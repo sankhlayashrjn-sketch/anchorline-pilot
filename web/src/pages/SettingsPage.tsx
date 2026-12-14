@@ -1,14 +1,14 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleSlash, KeyRound, Lock, LockOpen, Mail, Mailbox, Plus, Send, ShieldCheck, X } from "lucide-react";
-import { adminKey, ApiError, SETTINGS_KEY, useSettings, useUnlock, useUpdateMail } from "../lib/api";
-import { fmtDateTime } from "../lib/format";
+import { CheckCircle2, CircleSlash, KeyRound, Lock, LockOpen, Mail, Mailbox, Pause, Play, Plus, Send, ShieldCheck, Wallet, X } from "lucide-react";
+import { adminKey, ApiError, SETTINGS_KEY, useSettings, useUnlock, useUpdateMail, useUpdateTrading } from "../lib/api";
+import { fmtDateTime, fmtPlainDate, money } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
 import { cn } from "../lib/utils";
-import type { MailUpdate, SettingsResponse } from "../types";
+import type { MailUpdate, SettingsResponse, TradingSettings, TradingUpdate } from "../types";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/Toast";
-import { Badge, Button, Card, EmptyState, ErrorState, errorText, IconButton, Modal, Skeleton, StatusDot, Switch } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, errorText, IconButton, Modal, Segmented, Skeleton, StatusDot, Switch } from "../components/ui";
 
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const MAX_RECIPIENTS = 10;
@@ -75,7 +75,7 @@ function UnlockDialog({ open, onOpenChange, onUnlocked }: { open: boolean; onOpe
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} className="max-w-md" title="Unlock to edit"
-      desc="Enter the admin key to change email settings. It's kept only in this browser tab and forgotten when you close it."
+      desc="Enter the admin key to change settings. It's kept only in this browser tab and forgotten when you close it."
       footer={<>
         <Button type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button type="submit" form={`${id}-form`} variant="primary" loading={unlock.isPending}><LockOpen className="h-4 w-4" aria-hidden />Unlock</Button>
@@ -122,6 +122,67 @@ function ConfirmDialog({ confirm, data, saving, onCancel, onConfirm }: { confirm
   );
 }
 
+
+/* ---------- trading budget ---------- */
+
+function BudgetSection({ t, unlocked, onSave, saving }: { t: TradingSettings; unlocked: boolean; saving: boolean; onSave: (u: TradingUpdate, ok: string) => void }) {
+  const cap = t.order_cap;
+  const [amount, setAmount] = useState(cap.usd ? String(cap.usd) : "100");
+  const [scope, setScope] = useState<"today" | "always">(cap.date_et === null && cap.usd ? "always" : "today");
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const id = useId();
+  const n = Number(amount);
+  const err = !amount.trim() ? "Enter an amount." : !Number.isFinite(n) ? "Enter a number." : n < 10 || n > 100000 ? "Between $10 and $100,000." : null;
+  const expiredForToday = !!cap.usd && !cap.active_today;
+  const status = !cap.usd || expiredForToday
+    ? { tone: "neutral" as const, text: "No budget", body: "Trades are sized by the normal rules (about 3–8% of the portfolio each, at most 10% per stock)." }
+    : { tone: "accent" as const, text: `${money(cap.usd)} max invested`,
+        body: cap.date_et
+          ? <>At most <b className="text-ink">{money(cap.usd)}</b> of the whole portfolio can be in trades at once, <b className="text-ink">today only</b> ({fmtPlainDate(cap.date_et)}, US date). It switches off by itself after that.</>
+          : <>At most <b className="text-ink">{money(cap.usd)}</b> of the whole portfolio can be in trades at once, <b className="text-ink">every day</b> until you remove it.</> };
+
+  return (
+    <Section id="bud-title" icon={Wallet} title="Trading budget"
+      desc="The most money the agent may have invested at one time. Everything else stays in cash."
+      right={<Badge tone={status.tone}>{status.text}</Badge>}>
+      <div className={cn("border-t px-4 py-4 text-sm sm:px-6", cap.usd && !expiredForToday ? "border-accent/20 bg-accent-soft/40" : "border-line bg-sunken/40")} aria-live="polite">
+        <p className="text-muted">{status.body}</p>
+        <p className="mt-1 text-xs text-subtle">A stock whose single share costs more than what's left can't be bought. All other guardrails still apply.</p>
+      </div>
+      {unlocked && (
+        <form noValidate className="border-t border-line px-4 py-4 sm:px-6"
+          onSubmit={(e) => { e.preventDefault(); if (!err) onSave({ order_cap_usd: n, scope }, `Budget set: ${money(n)} ${scope === "today" ? "for today" : "every day"}`); }}>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[140px] flex-1">
+              <label htmlFor={`${id}-amt`} className="text-sm font-medium">Maximum invested</label>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">$</span>
+                <input id={`${id}-amt`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                  aria-invalid={!!err} className={cn("field pl-7 tnum", err && "border-neg focus-visible:border-neg")} disabled={saving} />
+              </div>
+            </div>
+            <Segmented label="How long" size="md" value={scope} onChange={setScope}
+              options={[{ value: "today", label: "Today only" }, { value: "always", label: "Every day" }]} />
+            <Button type="submit" variant="primary" className="h-10" disabled={!!err || saving} loading={saving}>Save budget</Button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <p className={cn("text-xs", err ? "text-neg" : "text-muted")}>{err ?? "Takes effect on the next order."}</p>
+            {cap.usd && !expiredForToday && <button type="button" onClick={() => setConfirmRemove(true)} className="text-xs font-medium text-neg hover:underline" disabled={saving}>Remove budget</button>}
+          </div>
+        </form>
+      )}
+      <Modal open={confirmRemove} onOpenChange={setConfirmRemove} className="max-w-md" title="Remove the trading budget?"
+        desc="Trades will go back to normal sizing: about 3–8% of the portfolio each, at most 10% per stock and 80% in total."
+        footer={<>
+          <Button onClick={() => setConfirmRemove(false)}>Keep budget</Button>
+          <Button variant="primary" onClick={() => { onSave({ order_cap_usd: null, scope: "today" }, "Budget removed"); setConfirmRemove(false); }}>Remove budget</Button>
+        </>}>
+        <p className="text-sm text-muted">Every other guardrail stays on.</p>
+      </Modal>
+    </Section>
+  );
+}
+
 /* ---------- page ---------- */
 
 export default function SettingsPage() {
@@ -131,6 +192,7 @@ export default function SettingsPage() {
   const [key, setKey] = useState<string | null>(() => adminKey.get());
   const q = useSettings(key);
   const update = useUpdateMail(key);
+  const updateTrading = useUpdateTrading(key);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [draft, setDraft] = useState("");
@@ -139,7 +201,7 @@ export default function SettingsPage() {
 
   const d = q.data;
   const unlocked = !!key && !!d?.unlocked;
-  const saving = update.isPending;
+  const saving = update.isPending || updateTrading.isPending;
 
   const lock = (msg?: { title: string; body?: string; error?: boolean }) => {
     adminKey.clear();
@@ -195,10 +257,22 @@ export default function SettingsPage() {
     else save({ sending_enabled: false }, { title: "Email sending is off", body: "Nothing will be emailed until it's turned back on." });
   };
   const onRemove = (addr: string) => save({ recipients: recips.filter((r) => r !== addr) }, { title: "Recipient removed", body: addr });
+  const paused = d?.mail.paused ?? [];
+  const active = recips.filter((r) => !paused.includes(r));
+  const onPause = (addr: string, pause: boolean) => save(
+    { paused: pause ? [...paused, addr] : paused.filter((p) => p !== addr) },
+    pause ? { title: "Paused", body: `${addr} won't be emailed until you resume.` } : { title: "Resumed", body: `${addr} will get reports again.` });
+  const saveTrading = (u: TradingUpdate, title: string) => updateTrading.mutate(u, {
+    onSuccess: () => toast("success", title),
+    onError: (e) => {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) lock({ title: "Admin key not accepted", body: "Nothing was changed. Unlock again to edit.", error: true });
+      else toast("error", "Couldn't save", errorText(e));
+    },
+  });
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Settings" title="Email"
+      <PageHeader eyebrow="Owner controls" title="Settings"
         right={d && (unlocked
           ? <><Badge tone="pos"><LockOpen className="h-3 w-3" aria-hidden />Editing unlocked</Badge><Button size="sm" onClick={() => lock({ title: "Locked", body: "The admin key was removed from this tab." })}><Lock className="h-4 w-4" aria-hidden />Lock</Button></>
           : <Button variant="primary" onClick={() => setUnlockOpen(true)}><KeyRound className="h-4 w-4" aria-hidden />Unlock to edit</Button>)} />
@@ -219,6 +293,10 @@ export default function SettingsPage() {
               <p className="min-w-0 flex-1 text-muted"><span className="font-medium text-ink">View only.</span> Unlock with the admin key to change these settings.</p>
             </div>
           )}
+
+          <BudgetSection key={`${d.trading.order_cap.usd}-${d.trading.order_cap.date_et}`} t={d.trading} unlocked={unlocked} saving={saving} onSave={saveTrading} />
+
+          <h2 className="px-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-subtle">Email</h2>
 
           {/* Mailbox (read-only) */}
           <Section id="mbx-title" icon={Mailbox} title="System mailbox"
@@ -243,7 +321,7 @@ export default function SettingsPage() {
               disabled={!unlocked || saving || (!d.mail.sending_enabled && recips.length === 0)} />}>
             <div className={cn("flex items-start gap-2.5 border-t px-4 py-4 text-sm sm:px-6", d.mail.sending_enabled ? "border-pos/20 bg-pos-soft/60" : "border-line bg-sunken/40")} aria-live="polite">
               {d.mail.sending_enabled
-                ? <><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-pos" aria-hidden /><p><span className="font-semibold">On.</span> <span className="text-muted">Reports and alerts are emailed only to the {recips.length} address{recips.length === 1 ? "" : "es"} below.</span></p></>
+                ? <><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-pos" aria-hidden /><p><span className="font-semibold">On.</span> <span className="text-muted">Reports and alerts are emailed only to the {active.length} active address{active.length === 1 ? "" : "es"} below{paused.length ? ` (${paused.length} paused)` : ""}.</span></p></>
                 : <><CircleSlash className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden /><p><span className="font-semibold">Off.</span> <span className="text-muted">Nothing is ever emailed while this is off. Reports stay on this dashboard.</span></p></>}
             </div>
             {unlocked && !d.mail.sending_enabled && recips.length === 0 && (
@@ -253,21 +331,30 @@ export default function SettingsPage() {
 
           {/* Recipients */}
           <Section id="rcp-title" icon={Mail} title="Report recipients"
-            desc="Reports and alerts go only to these addresses. Nobody else is ever emailed."
+            desc="Reports and alerts go only to these addresses. Pause one to stop its emails for a while without removing it."
             right={<span className="text-xs tnum text-muted">{recips.length} / {MAX_RECIPIENTS}</span>}>
             {recips.length === 0 ? (
               <div className="border-t border-line"><EmptyState className="py-8" icon={Mail} title="No recipients yet" body={unlocked ? "Add an address below. Until then nothing can be emailed." : "Nothing can be emailed until an address is added."} /></div>
             ) : (
               <ul className="divide-y divide-line border-t border-line" aria-label="Recipients">
-                {recips.map((r) => (
-                  <li key={r} className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold uppercase text-accent" aria-hidden>{r[0]}</span>
-                    <span className="min-w-0 flex-1 break-all text-sm font-medium">{r}</span>
-                    {unlocked && (
-                      <IconButton label={`Remove ${r}`} onClick={() => onRemove(r)} disabled={saving} className="hover:bg-neg-soft hover:text-neg"><X className="h-4 w-4" aria-hidden /></IconButton>
-                    )}
-                  </li>
-                ))}
+                {recips.map((r) => {
+                  const isPaused = paused.includes(r);
+                  return (
+                    <li key={r} className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+                      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold uppercase", isPaused ? "bg-sunken text-subtle" : "bg-accent-soft text-accent")} aria-hidden>{r[0]}</span>
+                      <span className={cn("min-w-0 flex-1 break-all text-sm font-medium", isPaused && "text-muted line-through decoration-subtle/50")}>{r}</span>
+                      {isPaused ? <Badge tone="warn"><Pause className="h-3 w-3" aria-hidden />Paused</Badge> : <Badge tone="pos">Active</Badge>}
+                      {unlocked && (
+                        <>
+                          <Button size="sm" onClick={() => onPause(r, !isPaused)} disabled={saving} aria-label={`${isPaused ? "Resume" : "Pause"} emails to ${r}`}>
+                            {isPaused ? <><Play className="h-3.5 w-3.5" aria-hidden />Resume</> : <><Pause className="h-3.5 w-3.5" aria-hidden />Pause</>}
+                          </Button>
+                          <IconButton label={`Remove ${r}`} onClick={() => onRemove(r)} disabled={saving} className="hover:bg-neg-soft hover:text-neg"><X className="h-4 w-4" aria-hidden /></IconButton>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {d.mail.recipients_masked && recips.length > 0 && (

@@ -19,7 +19,7 @@ def alert(title: str, detail: str) -> None:
         p = prefs.get()
         if not p["sending_enabled"]:
             return
-        for to in p["recipients"]:
+        for to in [r for r in p["recipients"] if r not in p["paused"]]:
             send(to, f"[Anchorline Pilot ALERT] {title}",
                  f"{detail}\n\nThe system continues to run; exits and reporting are unaffected.\n\nAnchorline Pilot (automated)")
     except Exception as e:

@@ -20,15 +20,28 @@ from ..trust import scores as T
 
 
 def test_cap() -> float:
-    """Owner's per-order dollar cap for a test run. Applies only on its US trading date, then switches itself off."""
+    """Owner's trading budget: max total $ invested (positions + open buys). date_et = that US day only; None = until removed."""
     c = kv_get("test_cap") or {}
-    return float(c.get("usd") or 0) if c.get("date_et") == today_et().isoformat() else 0.0
+    if not c.get("usd"):
+        return 0.0
+    return float(c["usd"]) if c.get("date_et") in (None, today_et().isoformat()) else 0.0
 
 
-def set_test_cap(usd: float, date_et: str) -> None:
+def get_test_cap() -> dict:
+    c = kv_get("test_cap") or {}
+    return {"usd": c.get("usd") or None, "date_et": c.get("date_et"), "active_today": test_cap() > 0,
+            "set_at": c.get("set_at")}
+
+
+def set_test_cap(usd: float | None, date_et: str | None) -> None:
+    if not usd:
+        kv_set("test_cap", {"usd": None, "date_et": None, "set_at": utcnow().isoformat()})
+        log_event("rule_change", "Trading budget removed: orders are sized by the normal rules again")
+        return
     kv_set("test_cap", {"usd": float(usd), "date_et": date_et, "set_at": utcnow().isoformat()})
-    log_event("rule_change", f"Test run: every new order on {date_et} (US date) is capped at ${usd:,.0f}; "
-                             f"the cap switches off automatically after that day")
+    when = f"on {date_et} (US date) only; it switches off automatically after that day" if date_et else \
+        "every day until it is removed"
+    log_event("rule_change", f"Trading budget: at most ${usd:,.0f} of the portfolio may be invested in total, {when}")
 
 def book(b) -> G.Book:
     acct = b.account()
@@ -181,7 +194,7 @@ def execute_approved(b) -> dict:
             live.append(G.Check("source_enabled", False, "source disabled by active rules"))
         tc = test_cap()
         if tc:
-            p = {**p, "max_order_usd": tc}
+            p = {**p, "max_invested_usd": tc}
         qty, size_checks = (G.size_order(bk, pr["ticker"], pr["combined"], limit, p) if limit else (0, [G.Check("price", False, "no live price")]))
         live += size_checks
         if qty:
