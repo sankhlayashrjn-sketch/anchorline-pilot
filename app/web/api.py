@@ -284,28 +284,12 @@ def explain(day: str):
 
 # ---------------- Settings (email) ----------------
 # The dashboard has no login, so changes need the ADMIN_KEY (env only). Reads are public but masked.
-from fastapi import Header  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from ..mail import prefs as MP  # noqa: E402
 
-_MAX_FAILS_PER_HOUR = 10
-
-
-def _key_ok(key: str | None) -> bool:
-    import hmac
-    from ..db import kv_set, utcnow
-    real = settings().admin_key
-    if not real:
-        raise HTTPException(503, "Settings are read-only: ADMIN_KEY is not configured on the server")
-    hour = utcnow().strftime("%Y%m%d%H")
-    fails = kv_get(f"admin_fails:{hour}") or 0
-    if fails >= _MAX_FAILS_PER_HOUR:
-        raise HTTPException(429, "Too many wrong keys. Try again in an hour.")
-    if key and hmac.compare_digest(key, real):
-        return True
-    kv_set(f"admin_fails:{hour}", fails + 1)
-    return False
+# Owner decision (14 Dec 2026): Settings are open to anyone with the link, with no admin key.
+# Hard guardrails (paper only, stop-loss, hard limits, forbidden email requests) are unaffected.
 
 
 def _settings_view(unlocked: bool) -> dict:
@@ -323,20 +307,8 @@ def _settings_view(unlocked: bool) -> dict:
 
 
 @router.get("/api/settings")
-def get_settings(x_admin_key: str | None = Header(None)):
-    unlocked = bool(x_admin_key) and settings().admin_key is not None and _key_ok(x_admin_key)
-    return _settings_view(unlocked)
-
-
-class UnlockBody(BaseModel):
-    key: str
-
-
-@router.post("/api/settings/unlock")
-def unlock(body: UnlockBody):
-    if not _key_ok(body.key):
-        raise HTTPException(401, "That key is not correct")
-    return {"ok": True}
+def get_settings():
+    return _settings_view(True)
 
 
 class MailBody(BaseModel):
@@ -347,9 +319,7 @@ class MailBody(BaseModel):
 
 
 @router.put("/api/settings/mail")
-def put_mail(body: MailBody, x_admin_key: str | None = Header(None)):
-    if not _key_ok(x_admin_key):
-        raise HTTPException(401, "That key is not correct")
+def put_mail(body: MailBody):
     try:
         MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients, paused=body.paused,
                   instruction_senders=body.instruction_senders)
@@ -365,10 +335,8 @@ class TradingBody(BaseModel):
 
 
 @router.put("/api/settings/trading")
-def put_trading(body: TradingBody, x_admin_key: str | None = Header(None)):
+def put_trading(body: TradingBody):
     from ..engine.trading import set_test_cap
-    if not _key_ok(x_admin_key):
-        raise HTTPException(401, "That key is not correct")
     usd = body.order_cap_usd or 0
     if usd and not (10 <= usd <= 100_000):
         raise HTTPException(400, "The budget must be between $10 and $100,000")

@@ -42,46 +42,31 @@ export const useExplain = (date: string | null) => useApi<DayExplain>(`/api/expl
 
 /* ---------------- Settings ---------------- */
 
-/** The admin key lives in sessionStorage only (cleared when the tab closes). */
-const KEY_STORE = "al-admin-key";
-export const adminKey = {
-  get: (): string | null => { try { return sessionStorage.getItem(KEY_STORE); } catch { return null; } },
-  set: (k: string) => { try { sessionStorage.setItem(KEY_STORE, k); } catch { /* ignore */ } },
-  clear: () => { try { sessionStorage.removeItem(KEY_STORE); } catch { /* ignore */ } },
-};
-const keyHeader = (key: string | null): Record<string, string> => (key ? { "X-Admin-Key": key } : {});
-
 export const SETTINGS_KEY = ["/api/settings"] as const;
 
-export function useSettings(key: string | null) {
+export function useSettings() {
   return useQuery({
-    queryKey: [...SETTINGS_KEY, key ? "unlocked" : "locked"],
-    queryFn: () => request<SettingsResponse>("/api/settings", { headers: keyHeader(key) }),
+    queryKey: SETTINGS_KEY,
+    queryFn: () => request<SettingsResponse>("/api/settings"),
     retry: (n, e) => !(e instanceof ApiError && [401, 404, 405].includes(e.status)) && n < 1,
     staleTime: 10_000,
   });
 }
 
-export function useUnlock() {
-  return useMutation({
-    mutationFn: (key: string) => request<{ ok: true }>("/api/settings/unlock", { method: "POST", body: JSON.stringify({ key }) }),
-  });
-}
-
-export function useUpdateMail(key: string | null) {
+export function useUpdateMail() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: MailUpdate) =>
-      request<SettingsResponse>("/api/settings/mail", { method: "PUT", headers: keyHeader(key), body: JSON.stringify(patch) }),
-    onSuccess: (data) => qc.setQueryData([...SETTINGS_KEY, "unlocked"], data),
+      request<SettingsResponse>("/api/settings/mail", { method: "PUT", body: JSON.stringify(patch) }),
+    onSuccess: (data) => qc.setQueryData(SETTINGS_KEY, data),
   });
 }
 
-export function useUpdateTrading(key: string | null) {
+export function useUpdateTrading() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: TradingUpdate) =>
-      request<SettingsResponse>("/api/settings/trading", { method: "PUT", headers: keyHeader(key), body: JSON.stringify(patch) }),
-    onSuccess: (data) => qc.setQueryData([...SETTINGS_KEY, "unlocked"], data),
+      request<SettingsResponse>("/api/settings/trading", { method: "PUT", body: JSON.stringify(patch) }),
+    onSuccess: (data) => qc.setQueryData(SETTINGS_KEY, data),
   });
 }

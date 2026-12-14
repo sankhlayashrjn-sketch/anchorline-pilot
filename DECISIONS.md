@@ -91,7 +91,7 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   in `MAIL_ALLOWED_RECIPIENTS`. Anything else is refused before SMTP is touched. Reports are still built and
   stored, and shown in the database and on the dashboard, but they are emailed only after the owner turns sending on.
 - **Settings page (`/settings`)**: the owner can switch sending on or off and edit the approved recipients without a
-  redeploy. Changes need `ADMIN_KEY`, which lives only in environment variables, because the dashboard has no login.
+  redeploy. (Originally protected by `ADMIN_KEY`; see the later "Settings unlocked" entry.)
   Wrong keys are rate-limited to 10 an hour. Anyone can open the page, but addresses are masked unless it is unlocked. The
   mailbox address and password are never editable on the web; they stay in env vars (G2). Each change is logged.
 - **Trading budget (owner setting)**: Settings → Trading budget sets the most money that may be invested in
@@ -109,3 +109,7 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 - **Instruction senders (owner setting)**: Settings lists the addresses whose authenticated (SPF/DKIM) emails may
   change pilot conditions. The assessor is always included and cannot be removed; up to 5 more can be added.
   Only mail from these addresses is ever opened. G24's forbidden changes stay forbidden for every sender.
+- **Settings unlocked (owner, 14 Dec 2026)**: at the owner's request the admin key was removed, so anyone with
+  the dashboard link can change the trading budget, email recipients and instruction senders, and the addresses
+  are shown in full. Accepted trade-off for a paper pilot with a private link. Hard guardrails are untouched:
+  paper only, stop-loss, hard limits, and the G24 forbidden requests apply to every email from every sender.

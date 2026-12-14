@@ -87,7 +87,7 @@ class Settings:
         self.trading_enabled_env = env("TRADING_ENABLED", "true").lower() == "true"
         self.dry_run = env("DRY_RUN", "false").lower() == "true"
         self.tick_token = env("TICK_TOKEN")  # shared secret for the external heartbeat
-        self.admin_key = env("ADMIN_KEY")    # unlocks editing in Settings (dashboard has no login)
+        self.admin_key = env("ADMIN_KEY")    # no longer used: Settings are open (owner decision)
 
 
 @lru_cache

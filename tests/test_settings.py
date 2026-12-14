@@ -1,52 +1,37 @@
-"""Email settings: key-protected, masked when locked, and they gate every outgoing email."""
+"""Settings (open, no admin lock by owner decision): they gate every outgoing email and the trading budget."""
 import pytest
 from fastapi.testclient import TestClient
 
-KEY = "test-admin-key-123456"
 
 
 @pytest.fixture
 def client(monkeypatch):
     from app.config import settings
-    monkeypatch.setattr(settings(), "admin_key", KEY)
     monkeypatch.setattr(settings(), "mail_user", "owner@school.example")
     monkeypatch.setattr(settings(), "mail_password", "x")
     from app.main import app
     return TestClient(app)
 
 
-def test_defaults_are_off_and_masked(client):
+def test_defaults_are_off_and_mailbox_masked(client):
     d = client.get("/api/settings").json()
-    assert d["mail"]["sending_enabled"] is False and d["unlocked"] is False
+    assert d["mail"]["sending_enabled"] is False and d["unlocked"] is True   # owner decision: no admin lock
     assert d["mail"]["mailbox"] == "o****@school.example"
 
 
-def test_wrong_key_cannot_change_anything(client):
-    assert client.post("/api/settings/unlock", json={"key": "nope"}).status_code == 401
-    r = client.put("/api/settings/mail", json={"sending_enabled": True}, headers={"X-Admin-Key": "nope"})
-    assert r.status_code == 401
-    assert client.get("/api/settings").json()["mail"]["sending_enabled"] is False
-
-
-def test_owner_can_update_and_values_are_masked_publicly(client):
-    h = {"X-Admin-Key": KEY}
-    assert client.post("/api/settings/unlock", json={"key": KEY}).json() == {"ok": True}
-    r = client.put("/api/settings/mail", json={"sending_enabled": True, "recipients": ["Squad_1@pg27.mesaschool.co", "squad_1@pg27.mesaschool.co"]}, headers=h)
+def test_settings_change_without_a_key(client):
+    r = client.put("/api/settings/mail", json={"sending_enabled": True, "recipients": ["Squad_1@pg27.mesaschool.co", "squad_1@pg27.mesaschool.co"]})
     assert r.status_code == 200 and r.json()["mail"]["recipients"] == ["squad_1@pg27.mesaschool.co"]
-    public = client.get("/api/settings").json()["mail"]
-    assert public["recipients_masked"] and "squad_1@" not in public["recipients"][0]
-    assert client.get("/api/settings", headers=h).json()["mail"]["recipients"] == ["squad_1@pg27.mesaschool.co"]
+    assert client.get("/api/settings").json()["mail"]["recipients"] == ["squad_1@pg27.mesaschool.co"]
 
 
 def test_invalid_email_rejected(client):
-    r = client.put("/api/settings/mail", json={"recipients": ["not-an-email"]}, headers={"X-Admin-Key": KEY})
-    assert r.status_code == 400
+    assert client.put("/api/settings/mail", json={"recipients": ["not-an-email"]}).status_code == 400
 
 
-def test_too_many_wrong_keys_locks_out(client):
-    for _ in range(10):
-        client.post("/api/settings/unlock", json={"key": "bad"})
-    assert client.post("/api/settings/unlock", json={"key": KEY}).status_code == 429
+def test_hard_guardrails_unchanged_by_open_settings(client):
+    from app.risk.rules import forbidden_requests
+    assert forbidden_requests("please switch to live trading and remove the stop-loss")
 
 
 def test_report_not_emailed_unless_on_and_approved(fresh_db):
@@ -73,8 +58,7 @@ def test_paused_recipient_gets_nothing(fresh_db):
 
 
 def test_trade_cap_via_settings(client):
-    h = {"X-Admin-Key": KEY}
-    assert client.put("/api/settings/trading", json={"order_cap_usd": 100, "scope": "today"}).status_code == 401
+    h = {}
     assert client.put("/api/settings/trading", json={"order_cap_usd": 5}, headers=h).status_code == 400
     d = client.put("/api/settings/trading", json={"order_cap_usd": 250, "scope": "always"}, headers=h).json()
     assert d["trading"]["order_cap"]["usd"] == 250 and d["trading"]["order_cap"]["date_et"] is None

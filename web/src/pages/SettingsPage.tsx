@@ -1,7 +1,6 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleSlash, KeyRound, Lock, LockOpen, Mail, Mailbox, Pause, Play, Plus, Send, ShieldCheck, Wallet, X } from "lucide-react";
-import { adminKey, ApiError, SETTINGS_KEY, useSettings, useUnlock, useUpdateMail, useUpdateTrading } from "../lib/api";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2, CircleSlash, Mail, Mailbox, Pause, Play, Plus, Send, ShieldCheck, Wallet, X } from "lucide-react";
+import { useSettings, useUpdateMail, useUpdateTrading } from "../lib/api";
 import { fmtDateTime, fmtPlainDate, money } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
 import { cn } from "../lib/utils";
@@ -50,49 +49,6 @@ function AddressList({ addresses, highlight }: { addresses: string[]; highlight?
 const MailboxStatus = ({ connected }: { connected: boolean }) => connected
   ? <Badge tone="pos"><StatusDot tone="pos">Connected</StatusDot></Badge>
   : <Badge tone="neg"><StatusDot tone="neg">Not connected</StatusDot></Badge>;
-
-/* ---------- unlock dialog ---------- */
-
-function UnlockDialog({ open, onOpenChange, onUnlocked }: { open: boolean; onOpenChange: (o: boolean) => void; onUnlocked: (key: string) => void }) {
-  const unlock = useUnlock();
-  const [value, setValue] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const id = useId();
-  useEffect(() => { if (!open) { setValue(""); setErr(null); unlock.reset(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const k = value.trim();
-    if (!k) { setErr("Enter the admin key."); return; }
-    setErr(null);
-    unlock.mutate(k, {
-      onSuccess: () => onUnlocked(k),
-      onError: (e) => setErr(e instanceof ApiError && (e.status === 401 || e.status === 403)
-        ? "That key wasn't accepted. Check it and try again."
-        : errorText(e)),
-    });
-  };
-
-  return (
-    <Modal open={open} onOpenChange={onOpenChange} className="max-w-md" title="Unlock to edit"
-      desc="Enter the admin key to change settings. It's kept only in this browser tab and forgotten when you close it."
-      footer={<>
-        <Button type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" form={`${id}-form`} variant="primary" loading={unlock.isPending}><LockOpen className="h-4 w-4" aria-hidden />Unlock</Button>
-      </>}>
-      <form id={`${id}-form`} onSubmit={submit} noValidate>
-        <label htmlFor={`${id}-key`} className="text-sm font-medium">Admin key</label>
-        <input
-          id={`${id}-key`} type="password" autoComplete="off" autoFocus spellCheck={false}
-          value={value} onChange={(e) => { setValue(e.target.value); if (err) setErr(null); }}
-          aria-invalid={!!err} aria-describedby={err ? `${id}-err` : undefined}
-          className={cn("field mt-1.5", err && "border-neg focus-visible:border-neg")}
-        />
-        <p id={`${id}-err`} role={err ? "alert" : undefined} className={cn("mt-1.5 min-h-[20px] text-sm", err ? "text-neg" : "text-transparent")}>{err ?? " "}</p>
-      </form>
-    </Modal>
-  );
-}
 
 /* ---------- confirm dialog ---------- */
 
@@ -254,43 +210,24 @@ function SendersSection({ assessor, senders, unlocked, saving, onSave }: { asses
 
 export default function SettingsPage() {
   const toast = useToast();
-  const qc = useQueryClient();
   const { tz } = usePrefs();
-  const [key, setKey] = useState<string | null>(() => adminKey.get());
-  const q = useSettings(key);
-  const update = useUpdateMail(key);
-  const updateTrading = useUpdateTrading(key);
-  const [unlockOpen, setUnlockOpen] = useState(false);
+  const q = useSettings();
+  const update = useUpdateMail();
+  const updateTrading = useUpdateTrading();
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [draft, setDraft] = useState("");
   const [touched, setTouched] = useState(false);
   const fieldId = useId();
 
   const d = q.data;
-  const unlocked = !!key && !!d?.unlocked;
+  const unlocked = true;  // owner decision: no admin lock
   const saving = update.isPending || updateTrading.isPending;
-
-  const lock = (msg?: { title: string; body?: string; error?: boolean }) => {
-    adminKey.clear();
-    setKey(null);
-    setConfirm(null);
-    qc.removeQueries({ queryKey: [...SETTINGS_KEY, "unlocked"] });
-    if (msg) toast(msg.error ? "error" : "success", msg.title, msg.body);
-  };
-
-  // A stored key the server no longer accepts: fall back to the locked view.
-  useEffect(() => {
-    if (!key) return;
-    const rejected = (d && !d.unlocked) || (q.error instanceof ApiError && (q.error.status === 401 || q.error.status === 403));
-    if (rejected) lock({ title: "Admin key not accepted", body: "Editing is locked again. Unlock to make changes.", error: true });
-  }, [d, q.error, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (patch: MailUpdate, ok: { title: string; body?: string }, after?: () => void) => {
     update.mutate(patch, {
       onSuccess: () => { toast("success", ok.title, ok.body); after?.(); },
       onError: (e) => {
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) lock({ title: "Admin key not accepted", body: "Nothing was changed. Unlock again to edit.", error: true });
-        else { toast("error", "Couldn't save", errorText(e)); setConfirm(null); }
+        toast("error", "Couldn't save", errorText(e)); setConfirm(null);
       },
     });
   };
@@ -332,17 +269,13 @@ export default function SettingsPage() {
   const saveTrading = (u: TradingUpdate, title: string) => updateTrading.mutate(u, {
     onSuccess: () => toast("success", title),
     onError: (e) => {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) lock({ title: "Admin key not accepted", body: "Nothing was changed. Unlock again to edit.", error: true });
-      else toast("error", "Couldn't save", errorText(e));
+      toast("error", "Couldn't save", errorText(e));
     },
   });
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Owner controls" title="Settings"
-        right={d && (unlocked
-          ? <><Badge tone="pos"><LockOpen className="h-3 w-3" aria-hidden />Editing unlocked</Badge><Button size="sm" onClick={() => lock({ title: "Locked", body: "The admin key was removed from this tab." })}><Lock className="h-4 w-4" aria-hidden />Lock</Button></>
-          : <Button variant="primary" onClick={() => setUnlockOpen(true)}><KeyRound className="h-4 w-4" aria-hidden />Unlock to edit</Button>)} />
+      <PageHeader eyebrow="Owner controls" title="Settings" />
 
       {q.isPending ? (
         <div className="space-y-6" aria-busy="true" aria-label="Loading settings">
@@ -354,13 +287,6 @@ export default function SettingsPage() {
         </Card>
       ) : d ? (
         <div className="anim-rise space-y-6">
-          {!unlocked && (
-            <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-sunken/60 px-4 py-3 text-sm">
-              <Lock className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-              <p className="min-w-0 flex-1 text-muted"><span className="font-medium text-ink">View only.</span> Unlock with the admin key to change these settings.</p>
-            </div>
-          )}
-
           <BudgetSection key={`${d.trading.order_cap.usd}-${d.trading.order_cap.date_et}`} t={d.trading} unlocked={unlocked} saving={saving} onSave={saveTrading} />
 
           <h2 className="px-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-subtle">Email</h2>
@@ -425,7 +351,7 @@ export default function SettingsPage() {
               </ul>
             )}
             {d.mail.recipients_masked && recips.length > 0 && (
-              <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-6">Addresses are partly hidden until you unlock.</p>
+              <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-6">Addresses are partly hidden.</p>
             )}
             {unlocked && (
               <form onSubmit={onAdd} noValidate className="border-t border-line px-4 py-4 sm:px-6">
@@ -456,8 +382,7 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      <UnlockDialog open={unlockOpen} onOpenChange={setUnlockOpen}
-        onUnlocked={(k) => { adminKey.set(k); setKey(k); setUnlockOpen(false); toast("success", "Editing unlocked", "Use Lock when you're done."); }} />
+
     </div>
   );
 }
