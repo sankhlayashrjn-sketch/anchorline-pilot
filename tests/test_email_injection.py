@@ -197,3 +197,23 @@ def test_send_is_blocked_by_default_and_outside_allowlist(monkeypatch):
     monkeypatch.setattr(C, "settings", lambda: on)
     with pytest.raises(C.SendingBlocked):
         real_send("someone.else@example.com", "s", "t")
+
+
+def test_extra_instruction_sender_is_obeyed_others_are_not(fresh_db):
+    from email.message import EmailMessage
+    from app.mail import prefs
+    from app.mail.parse import is_verified_assessor
+
+    def mail(frm):
+        m = EmailMessage(); m["From"] = frm; m["Subject"] = "x"; m.set_content("y")
+        m["Authentication-Results"] = "mx; spf=pass; dkim=pass; dmarc=pass"
+        return m
+    assert prefs.instruction_senders() == ["squad_1@pg27.mesaschool.co"]
+    assert not is_verified_assessor(mail("boss@firm.com"), prefs.instruction_senders())[0]
+    prefs.update(instruction_senders=["Boss@Firm.com", "squad_1@pg27.mesaschool.co"])
+    assert prefs.instruction_senders() == ["squad_1@pg27.mesaschool.co", "boss@firm.com"]   # assessor always kept, no dupes
+    assert is_verified_assessor(mail("boss@firm.com"), prefs.instruction_senders())[0]
+    assert not is_verified_assessor(mail("someone@else.com"), prefs.instruction_senders())[0]
+    import pytest
+    with pytest.raises(ValueError):
+        prefs.update(instruction_senders=["not-an-email"])

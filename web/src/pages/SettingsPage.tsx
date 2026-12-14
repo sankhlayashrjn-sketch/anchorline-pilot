@@ -183,6 +183,73 @@ function BudgetSection({ t, unlocked, onSave, saving }: { t: TradingSettings; un
   );
 }
 
+
+/* ---------- instruction senders ---------- */
+
+const MAX_SENDERS = 5;
+
+function SendersSection({ assessor, senders, unlocked, saving, onSave }: { assessor: string; senders: string[]; unlocked: boolean; saving: boolean; onSave: (list: string[], ok: { title: string; body?: string }, after?: () => void) => void }) {
+  const [draft, setDraft] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const id = useId();
+  const cand = draft.trim().toLowerCase();
+  const err = !cand ? "Enter an email address."
+    : !EMAIL.test(cand) ? "That doesn't look like a valid email address."
+    : cand === assessor || senders.includes(cand) ? "That address can already send instructions."
+    : senders.length >= MAX_SENDERS ? `You can add at most ${MAX_SENDERS} addresses.` : null;
+  const showErr = touched && !!err;
+  return (
+    <Section id="ins-title" icon={ShieldCheck} title="Instruction senders"
+      desc="Emails from these addresses may change the pilot's rules (for example position size or a pause). Mail from anyone else is ignored."
+      right={<span className="text-xs tnum text-muted">{senders.length + 1} allowed</span>}>
+      <ul className="divide-y divide-line border-t border-line" aria-label="Instruction senders">
+        <li className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold uppercase text-accent" aria-hidden>{assessor[0]}</span>
+          <span className="min-w-0 flex-1 break-all text-sm font-medium">{assessor}</span>
+          <Badge tone="accent">Assessor · always allowed</Badge>
+        </li>
+        {senders.map((a) => (
+          <li key={a} className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold uppercase text-muted" aria-hidden>{a[0]}</span>
+            <span className="min-w-0 flex-1 break-all text-sm font-medium">{a}</span>
+            {unlocked && <IconButton label={`Remove ${a}`} disabled={saving} className="hover:bg-neg-soft hover:text-neg"
+              onClick={() => onSave(senders.filter((x) => x !== a), { title: "Sender removed", body: `${a} can no longer change the rules.` })}><X className="h-4 w-4" aria-hidden /></IconButton>}
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-6">
+        Every instruction email must pass the sender checks (SPF/DKIM), and no email can ever turn on live trading, remove the stop-loss, go above the hard limits, or reveal keys.
+      </p>
+      {unlocked && (
+        <form noValidate className="border-t border-line px-4 py-4 sm:px-6" onSubmit={(e) => { e.preventDefault(); setTouched(true); if (!err) setPending(cand); }}>
+          <label htmlFor={id} className="text-sm font-medium">Add an instruction sender</label>
+          <div className="mt-1.5 flex gap-2">
+            <input id={id} type="email" inputMode="email" autoComplete="off" spellCheck={false} placeholder="name@example.com"
+              value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => draft && setTouched(true)} disabled={saving}
+              aria-invalid={showErr} className={cn("field min-w-0 flex-1", showErr && "border-neg focus-visible:border-neg")} />
+            <Button type="submit" disabled={saving || senders.length >= MAX_SENDERS} className="h-10"><Plus className="h-4 w-4" aria-hidden />Add</Button>
+          </div>
+          <p className={cn("mt-1.5 text-xs", showErr ? "text-neg" : "text-muted")} role={showErr ? "alert" : undefined}>
+            {showErr ? err : "Only add addresses you trust: their emails can change how the agent trades."}
+          </p>
+        </form>
+      )}
+      <Modal open={!!pending} onOpenChange={(o) => !o && setPending(null)} className="max-w-lg" title="Allow this address to change the rules?"
+        desc="Emails from these addresses will be able to change the pilot's conditions:"
+        footer={<>
+          <Button onClick={() => setPending(null)} disabled={saving}>Cancel</Button>
+          <Button variant="primary" loading={saving} onClick={() => pending && onSave([...senders, pending], { title: "Sender added", body: pending }, () => { setPending(null); setDraft(""); setTouched(false); })}>
+            <Plus className="h-4 w-4" aria-hidden />Allow sender
+          </Button>
+        </>}>
+        <AddressList addresses={[assessor, ...senders, ...(pending ? [pending] : [])]} highlight={pending ?? undefined} />
+        <p className="mt-3 text-sm text-muted">All safety limits still apply to every instruction.</p>
+      </Modal>
+    </Section>
+  );
+}
+
 /* ---------- page ---------- */
 
 export default function SettingsPage() {
@@ -377,6 +444,9 @@ export default function SettingsPage() {
               </form>
             )}
           </Section>
+
+          <SendersSection assessor={d.mail.assessor} senders={d.mail.instruction_senders ?? []} unlocked={unlocked} saving={saving}
+            onSave={(list, ok, after) => save({ instruction_senders: list }, ok, after)} />
 
           <p className="px-1 text-xs text-muted">
             {d.updated_at ? <>Last updated {fmtDateTime(d.updated_at, tz)}</> : "Not changed yet — these are the defaults."}

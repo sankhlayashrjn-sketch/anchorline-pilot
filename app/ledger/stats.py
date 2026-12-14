@@ -55,7 +55,8 @@ def _private_email_event(e) -> bool:
     """Email events about anyone other than the assessor are never shown (the mailbox may be personal)."""
     msg = (e["message"] or "").lower()
     about_mail = e["kind"] == "email" or msg.startswith("reply to ")
-    return about_mail and settings().assessor_email.lower() not in msg
+    from ..mail.prefs import instruction_senders
+    return about_mail and not any(a in msg for a in instruction_senders())
 
 
 def recent_events(limit: int = 200, date_et: str | None = None) -> list[dict]:
@@ -67,9 +68,14 @@ def recent_events(limit: int = 200, date_et: str | None = None) -> list[dict]:
     return rows if date_et else rows[:limit]
 
 
+def _senders() -> list[str]:
+    from ..mail.prefs import instruction_senders
+    return instruction_senders()
+
+
 def inbox(limit: int = 100) -> list[dict]:
     with engine().begin() as c:
-        return [dict(r) for r in c.execute(select(emails).where(func.lower(emails.c.from_addr) == settings().assessor_email.lower())
+        return [dict(r) for r in c.execute(select(emails).where(func.lower(emails.c.from_addr).in_(_senders()))
                                            .order_by(emails.c.id.desc()).limit(limit)).mappings()]
 
 

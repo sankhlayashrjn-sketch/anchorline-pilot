@@ -316,7 +316,8 @@ def _settings_view(unlocked: bool) -> dict:
                      "sending_enabled": p["sending_enabled"],
                      "recipients": [show(r) for r in p["recipients"]],
                      "paused": [show(r) for r in p["paused"]],
-                     "recipients_masked": not unlocked, "assessor": s.assessor_email},
+                     "recipients_masked": not unlocked, "assessor": s.assessor_email,
+                     "instruction_senders": [show(r) for r in p["instruction_senders"]]},
             "trading": {"order_cap": get_test_cap(), "today_et": today_et().isoformat()},
             "unlocked": unlocked, "updated_at": p["updated_at"]}
 
@@ -342,6 +343,7 @@ class MailBody(BaseModel):
     sending_enabled: bool | None = None
     recipients: list[str] | None = None
     paused: list[str] | None = None
+    instruction_senders: list[str] | None = None
 
 
 @router.put("/api/settings/mail")
@@ -349,7 +351,8 @@ def put_mail(body: MailBody, x_admin_key: str | None = Header(None)):
     if not _key_ok(x_admin_key):
         raise HTTPException(401, "That key is not correct")
     try:
-        MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients, paused=body.paused)
+        MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients, paused=body.paused,
+                  instruction_senders=body.instruction_senders)
     except ValueError as e:
         raise HTTPException(400, str(e))
     _cache.clear()

@@ -117,6 +117,7 @@ export interface MailSettings {
   paused: string[];                // approved, but temporarily not emailed (same masking)
   recipients_masked: boolean;
   assessor: string;
+  instruction_senders: string[];   // extra addresses allowed to change conditions (assessor always allowed)
 }
 export interface TradingSettings {
   /** Owner's trading budget: the most money that may be invested in total. usd null = no budget. */
@@ -124,5 +125,5 @@ export interface TradingSettings {
   today_et: string;
 }
 export interface SettingsResponse { mail: MailSettings; trading: TradingSettings; unlocked: boolean; updated_at: string | null }
-export interface MailUpdate { sending_enabled?: boolean; recipients?: string[]; paused?: string[] }
+export interface MailUpdate { sending_enabled?: boolean; recipients?: string[]; paused?: string[]; instruction_senders?: string[] }
 export interface TradingUpdate { order_cap_usd: number | null; scope: "today" | "always" }

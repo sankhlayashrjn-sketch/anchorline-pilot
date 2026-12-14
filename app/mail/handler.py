@@ -79,7 +79,8 @@ def handle_message(msg: Message) -> dict:
         return {"skipped": "duplicate"}
     body = body_text(msg)
     subject = msg.get("Subject") or ""
-    verified, why = is_verified_assessor(msg, s.assessor_email)
+    from .prefs import instruction_senders
+    verified, why = is_verified_assessor(msg, instruction_senders())
     sender = from_address(msg)[0]
 
     if not verified:

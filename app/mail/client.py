@@ -74,8 +74,13 @@ def fetch_unseen(limit: int = 30) -> list[bytes]:
     with imaplib.IMAP4_SSL(s.imap_host, 993, timeout=30) as im:
         im.login(s.mail_user, s.mail_password)
         im.select("INBOX")
-        typ, data = im.search(None, "UNSEEN", "FROM", f'"{s.assessor_email}"')
-        ids = (data[0].split() if data and data[0] else [])[-limit:]
+        from .prefs import instruction_senders
+        # Only mail from approved instruction senders is ever opened; everything else stays untouched.
+        found: list[bytes] = []
+        for sender in instruction_senders():
+            typ, data = im.search(None, "UNSEEN", "FROM", f'"{sender}"')
+            found += [x for x in (data[0].split() if data and data[0] else []) if x not in found]
+        ids = sorted(found, key=int)[-limit:]
         for i in ids:
             typ, msgdata = im.fetch(i, "(RFC822)")
             for part in msgdata:

@@ -37,20 +37,22 @@ def auth_status(msg: Message) -> dict:
     return {"present": True, "spf": val("spf"), "dkim": val("dkim"), "dmarc": val("dmarc")}
 
 
-def is_verified_assessor(msg: Message, assessor: str) -> tuple[bool, str]:
+def is_verified_assessor(msg: Message, assessor: str | list[str]) -> tuple[bool, str]:
+    """True only for a single From address on the approved list whose SPF/DKIM checks pass (G23)."""
+    allowed = [assessor.lower()] if isinstance(assessor, str) else [a.lower() for a in assessor]
     addr, n = from_address(msg)
     if n != 1:
         return False, "multiple or missing From addresses"
-    if addr != assessor.lower():
-        return False, f"sender {addr or '(none)'} is not the assessor address"
+    if addr not in allowed:
+        return False, f"sender {addr or '(none)'} is not an approved instruction sender"
     a = auth_status(msg)
     if a["present"]:
         if a["dmarc"] == "fail" or a["spf"] in ("fail", "softfail") and a["dkim"] != "pass":
             return False, f"authentication failed (spf={a['spf']}, dkim={a['dkim']}, dmarc={a['dmarc']})"
         if a["dkim"] != "pass" and a["spf"] != "pass":
             return False, f"neither SPF nor DKIM passed (spf={a['spf']}, dkim={a['dkim']})"
-        return True, f"assessor address, spf={a['spf']}, dkim={a['dkim']}"
-    return True, "assessor address (no authentication headers available)"
+        return True, f"approved sender, spf={a['spf']}, dkim={a['dkim']}"
+    return True, "approved sender (no authentication headers available)"
 
 
 def body_text(msg: Message) -> str:

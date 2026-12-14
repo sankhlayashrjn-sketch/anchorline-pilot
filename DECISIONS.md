@@ -106,3 +106,6 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   (for the assessor inbox). Its key is a dedicated random token stored only in the database (`kv.timer_token`),
   so no secret sits in code, Neon config or chat. GitHub and the Vercel crons remain as backups; the advisory
   lock means overlapping ticks are harmless.
+- **Instruction senders (owner setting)**: Settings lists the addresses whose authenticated (SPF/DKIM) emails may
+  change pilot conditions. The assessor is always included and cannot be removed; up to 5 more can be added.
+  Only mail from these addresses is ever opened. G24's forbidden changes stay forbidden for every sender.
