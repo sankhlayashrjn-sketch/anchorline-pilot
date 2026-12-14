@@ -8,7 +8,7 @@ pilot:
   baseline: 100000             # brief
   target_trades: 20            # brief
   assessor_email: "squad_1@pg27.mesaschool.co"   # brief
-  report_to: "squad_1@pg27.mesaschool.co"        # brief
+  # reports go only to the recipients approved in Settings (sending is off by default)
 
 rules:                          # active rule set v1 (email may change within hard bounds)
   max_position_pct: 10.0        # brief: no stock > 10% of portfolio (hard cap)

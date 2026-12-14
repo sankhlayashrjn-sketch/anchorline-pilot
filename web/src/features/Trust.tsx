@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import type { TrustSource } from "../types";
 import { conf, fmtDateTime, label } from "../lib/format";
@@ -42,7 +43,7 @@ export function TrustBoard({ sources }: { sources: TrustSource[] }) {
   return (
     <Card aria-labelledby="trust-title">
       <CardHeader id="trust-title" title="Source trust" desc="Learned from how each source's stories actually played out. Hover the line for each change." />
-      {sources.length === 0 ? <EmptyState title="No sources yet" /> : (
+      {sources.length === 0 ? <EmptyState icon={ShieldCheck} title="No sources yet" body="Each news source starts at a prior for its tier and learns from how its stories play out." /> : (
         <ol className="mt-3 divide-y divide-line border-t border-line">
           {sources.map((s, rank) => {
             const delta = s.score - s.prior;

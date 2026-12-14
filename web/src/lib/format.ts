@@ -67,3 +67,17 @@ export const EVENT_LABEL: Record<string, string> = {
   contract: "Contract", management: "Management", other: "Other",
 };
 export const eventLabel = (e: string) => EVENT_LABEL[e] ?? label(e);
+
+/** Where the pilot is relative to its dates (compared on the US Eastern calendar). */
+export function pilotPhase(meta: { as_of: string; pilot: { start: string; end: string } }): "before" | "live" | "after" {
+  const today = isoDateIn(meta.as_of, TZ_ID.ET);
+  if (today < meta.pilot.start) return "before";
+  if (today > meta.pilot.end) return "after";
+  return "live";
+}
+/** Whole calendar days from the as-of date until a plain date. */
+export function daysUntil(asOf: string, plain: string) {
+  const a = new Date(`${isoDateIn(asOf, TZ_ID.ET)}T00:00:00Z`).getTime();
+  const b = new Date(`${plain}T00:00:00Z`).getTime();
+  return Math.round((b - a) / 86_400_000);
+}

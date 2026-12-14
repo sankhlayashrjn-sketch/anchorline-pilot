@@ -82,12 +82,12 @@ class Settings:
         # Outgoing mail is OFF unless explicitly switched on, and only to addresses listed here (comma-separated).
         self.mail_send_enabled = env("MAIL_SEND_ENABLED", "false").lower() == "true"
         self.mail_allowed_recipients = {a.strip().lower() for a in env("MAIL_ALLOWED_RECIPIENTS", "").split(",") if a.strip()}
-        self.report_to = env("REPORT_TO", self.pilot["report_to"])
         self.assessor_email = self.pilot["assessor_email"].lower()
         self.sec_user_agent = env("SEC_USER_AGENT", f"AnchorlinePilot research bot {self.mail_user or 'contact@example.com'}")
         self.trading_enabled_env = env("TRADING_ENABLED", "true").lower() == "true"
         self.dry_run = env("DRY_RUN", "false").lower() == "true"
-        self.tick_token = env("TICK_TOKEN")  # optional shared secret for external pinger
+        self.tick_token = env("TICK_TOKEN")  # shared secret for the external heartbeat
+        self.admin_key = env("ADMIN_KEY")    # unlocks editing in Settings (dashboard has no login)
 
 
 @lru_cache

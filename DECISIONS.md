@@ -90,3 +90,7 @@ visible text mentions the ticker or company. Sites that block bots therefore can
 - **Outgoing mail is off by default** (`MAIL_SEND_ENABLED=false`). Even when it is on, mail goes only to addresses
   in `MAIL_ALLOWED_RECIPIENTS`. Anything else is refused before SMTP is touched. Reports are still built and
   stored, and shown in the database and on the dashboard, but they are emailed only after the owner turns sending on.
+- **Settings page (`/settings`)**: the owner can switch sending on or off and edit the approved recipients without a
+  redeploy. Changes need `ADMIN_KEY`, which lives only in environment variables, because the dashboard has no login.
+  Wrong keys are rate-limited to 10 an hour. Anyone can open the page, but addresses are masked unless it is unlocked. The
+  mailbox address and password are never editable on the web; they stay in env vars (G2). Each change is logged.

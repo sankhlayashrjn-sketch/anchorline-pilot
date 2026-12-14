@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CircleDot, ExternalLink, Sparkles } from "lucide-react";
+import { Activity, AlertTriangle, CircleDot, ExternalLink, Sparkles } from "lucide-react";
 import type { ActivityItem } from "../types";
 import { conf, fmtDay, fmtTime, isoDateIn, label, TZ_ID } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -93,16 +93,16 @@ export function ActivityTimeline({ items }: { items: ActivityItem[] }) {
   return (
     <Card aria-labelledby="act-title">
       <CardHeader id="act-title" title="Agent activity" desc="What the agent did, grouped by US trading day"
-        right={
+        right={items.length > 0 && (
           <>
             <label htmlFor="act-kind" className="sr-only">Filter by kind</label>
-            <select id="act-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="h-9 rounded-ctl border border-line bg-surface px-2.5 text-sm">
+            <select id="act-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="select">
               <option value="all">All activity</option>
               {present.map((k) => <option key={k} value={k}>{label(k)}</option>)}
             </select>
           </>
-        } />
-      {groups.length === 0 ? <EmptyState title="No activity yet — the pilot starts Mon 14 Dec" /> : (
+        )} />
+      {groups.length === 0 ? <EmptyState icon={Activity} title="No activity yet" body="From Mon 14 Dec every run, proposal, order and rule change is logged here, grouped by US trading day." /> : (
         <div className="divide-y divide-line px-4 pb-2 pt-3 sm:px-6">
           {groups.slice(0, limit).map(([date, list]) => (
             <section key={date} className="py-4 first:pt-1" aria-label={`Activity on ${date}`}>

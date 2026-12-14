@@ -1,0 +1,60 @@
+"""Email settings: key-protected, masked when locked, and they gate every outgoing email."""
+import pytest
+from fastapi.testclient import TestClient
+
+KEY = "test-admin-key-123456"
+
+
+@pytest.fixture
+def client(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings(), "admin_key", KEY)
+    monkeypatch.setattr(settings(), "mail_user", "owner@school.example")
+    monkeypatch.setattr(settings(), "mail_password", "x")
+    from app.main import app
+    return TestClient(app)
+
+
+def test_defaults_are_off_and_masked(client):
+    d = client.get("/api/settings").json()
+    assert d["mail"]["sending_enabled"] is False and d["unlocked"] is False
+    assert d["mail"]["mailbox"] == "o****@school.example"
+
+
+def test_wrong_key_cannot_change_anything(client):
+    assert client.post("/api/settings/unlock", json={"key": "nope"}).status_code == 401
+    r = client.put("/api/settings/mail", json={"sending_enabled": True}, headers={"X-Admin-Key": "nope"})
+    assert r.status_code == 401
+    assert client.get("/api/settings").json()["mail"]["sending_enabled"] is False
+
+
+def test_owner_can_update_and_values_are_masked_publicly(client):
+    h = {"X-Admin-Key": KEY}
+    assert client.post("/api/settings/unlock", json={"key": KEY}).json() == {"ok": True}
+    r = client.put("/api/settings/mail", json={"sending_enabled": True, "recipients": ["Squad_1@pg27.mesaschool.co", "squad_1@pg27.mesaschool.co"]}, headers=h)
+    assert r.status_code == 200 and r.json()["mail"]["recipients"] == ["squad_1@pg27.mesaschool.co"]
+    public = client.get("/api/settings").json()["mail"]
+    assert public["recipients_masked"] and "squad_1@" not in public["recipients"][0]
+    assert client.get("/api/settings", headers=h).json()["mail"]["recipients"] == ["squad_1@pg27.mesaschool.co"]
+
+
+def test_invalid_email_rejected(client):
+    r = client.put("/api/settings/mail", json={"recipients": ["not-an-email"]}, headers={"X-Admin-Key": KEY})
+    assert r.status_code == 400
+
+
+def test_too_many_wrong_keys_locks_out(client):
+    for _ in range(10):
+        client.post("/api/settings/unlock", json={"key": "bad"})
+    assert client.post("/api/settings/unlock", json={"key": KEY}).status_code == 429
+
+
+def test_report_not_emailed_unless_on_and_approved(fresh_db):
+    from conftest import FakeBroker
+    from app.mail import prefs
+    from app.reports.daily import send_daily
+    assert send_daily(FakeBroker(), "r1")["status"].startswith("saved, not emailed")
+    assert fresh_db == []
+    prefs.update(sending_enabled=True, recipients=["squad_1@pg27.mesaschool.co"])
+    assert send_daily(FakeBroker(), "r2")["status"] == "sent"
+    assert [m["to"] for m in fresh_db] == ["squad_1@pg27.mesaschool.co"]

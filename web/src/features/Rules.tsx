@@ -77,12 +77,13 @@ export function InboxLog({ items }: { items: InboxItem[] }) {
   return (
     <Card aria-labelledby="inbox-title">
       <CardHeader id="inbox-title" title="Inbox log" desc="Every email the agent received and what it did. Only verified assessor emails can change rules." />
-      <div className="flex flex-wrap gap-1.5 px-4 pt-3 sm:px-6" role="group" aria-label="Filter by action">
+      {items.length === 0 ? <EmptyState icon={Mail} title="No emails yet" body="When the assessor emails a rule change, it shows here with what the agent did about it." /> : <>
+      <div className="flex flex-wrap gap-1.5 px-4 pt-4 sm:px-6" role="group" aria-label="Filter by action">
         {(["all", "applied", "refused", "clarification_requested", "replied", "logged"] as const).map((k) => {
           const n = k === "all" ? items.length : items.filter((i) => i.action === k).length;
           return (
             <button key={k} onClick={() => setF(k)} aria-pressed={f === k}
-              className={cn("h-7 rounded-full border px-2.5 text-xs font-medium", f === k ? "border-ink bg-ink text-page" : "border-line text-muted hover:text-ink")}>
+              className={cn("h-8 rounded-full border px-3 text-xs font-medium transition-colors", f === k ? "border-ink bg-ink text-page" : "border-line text-muted hover:text-ink")}>
               {k === "all" ? "All" : ACTION[k].text} <span className="tnum opacity-70">{n}</span>
             </button>
           );
@@ -112,6 +113,7 @@ export function InboxLog({ items }: { items: InboxItem[] }) {
           ))}
         </ul>
       )}
+      </>}
     </Card>
   );
 }

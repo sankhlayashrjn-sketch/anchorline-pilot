@@ -24,7 +24,7 @@ export function AlertBanner({ alerts, guardrails }: { alerts: Alert[]; guardrail
       {shown.map((a) => {
         const s = STYLE[a.level];
         return (
-          <div key={a.id} role={a.level === "critical" ? "alert" : "status"} className={cn("flex items-start gap-3 rounded-card border px-4 py-3", s.cls)}>
+          <div key={a.id} role={a.level === "critical" ? "alert" : "status"} className={cn("flex items-start gap-3 rounded-card border px-4 py-3 shadow-card", s.cls)}>
             <s.Icon className={cn("mt-0.5 h-4 w-4 shrink-0", s.icon)} aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
               <span className="sr-only">{s.word}: </span>

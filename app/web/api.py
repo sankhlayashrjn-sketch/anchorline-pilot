@@ -280,3 +280,72 @@ def explain(day: str):
             "items": [{"id": e["id"], "at": S.iso(e["at"]), "level": e["level"], "kind": e["kind"], "message": e["message"]} for e in items],
             "proposals": [{"ticker": p["ticker"], "status": p["status"], "combined_confidence": p["combined"] or 0,
                            "reason": p["reason"] or "", "reject_reasons": p["reject_reasons"] or [], "news_url": p["news_url"]} for p in props]}
+
+
+# ---------------- Settings (email) ----------------
+# The dashboard has no login, so changes need the ADMIN_KEY (env only). Reads are public but masked.
+from fastapi import Header  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from ..mail import prefs as MP  # noqa: E402
+
+_MAX_FAILS_PER_HOUR = 10
+
+
+def _key_ok(key: str | None) -> bool:
+    import hmac
+    from ..db import kv_set, utcnow
+    real = settings().admin_key
+    if not real:
+        raise HTTPException(503, "Settings are read-only: ADMIN_KEY is not configured on the server")
+    hour = utcnow().strftime("%Y%m%d%H")
+    fails = kv_get(f"admin_fails:{hour}") or 0
+    if fails >= _MAX_FAILS_PER_HOUR:
+        raise HTTPException(429, "Too many wrong keys. Try again in an hour.")
+    if key and hmac.compare_digest(key, real):
+        return True
+    kv_set(f"admin_fails:{hour}", fails + 1)
+    return False
+
+
+def _settings_view(unlocked: bool) -> dict:
+    s, p = settings(), MP.get()
+    return {"mail": {"mailbox": MP.mask(s.mail_user), "mailbox_connected": bool(s.mail_user and s.mail_password),
+                     "sending_enabled": p["sending_enabled"],
+                     "recipients": p["recipients"] if unlocked else [MP.mask(r) for r in p["recipients"]],
+                     "recipients_masked": not unlocked, "assessor": s.assessor_email},
+            "unlocked": unlocked, "updated_at": p["updated_at"]}
+
+
+@router.get("/api/settings")
+def get_settings(x_admin_key: str | None = Header(None)):
+    unlocked = bool(x_admin_key) and settings().admin_key is not None and _key_ok(x_admin_key)
+    return _settings_view(unlocked)
+
+
+class UnlockBody(BaseModel):
+    key: str
+
+
+@router.post("/api/settings/unlock")
+def unlock(body: UnlockBody):
+    if not _key_ok(body.key):
+        raise HTTPException(401, "That key is not correct")
+    return {"ok": True}
+
+
+class MailBody(BaseModel):
+    sending_enabled: bool | None = None
+    recipients: list[str] | None = None
+
+
+@router.put("/api/settings/mail")
+def put_mail(body: MailBody, x_admin_key: str | None = Header(None)):
+    if not _key_ok(x_admin_key):
+        raise HTTPException(401, "That key is not correct")
+    try:
+        MP.update(sending_enabled=body.sending_enabled, recipients=body.recipients)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _cache.clear()
+    return _settings_view(True)

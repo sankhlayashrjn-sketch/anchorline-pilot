@@ -24,7 +24,10 @@ def check() -> None:
     except Exception as e:
         print("alpaca: FAILED", type(e).__name__, str(e)[:200])
     print("llm key:", "set" if s.gemini_key else "MISSING", "| model", s.llm_model, "| cap $", s.llm_daily_cap)
-    print("mail:", "set" if s.mail_user and s.mail_password else "MISSING", "| reports to", s.report_to)
+    from .mail import prefs
+    p = prefs.get()
+    print("mail:", "set" if s.mail_user and s.mail_password else "MISSING", "| sending", "ON" if p["sending_enabled"] else "OFF",
+          "| approved recipients:", len(p["recipients"]))
 
 
 def test_order() -> None:

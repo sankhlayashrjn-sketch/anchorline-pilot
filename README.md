@@ -53,7 +53,7 @@ deterministic `client_order_id`.
 | `app/mail` | SMTP/IMAP, sender verification, quoted/hidden-text stripping, rule-change handling |
 | `app/reports` | Daily HTML + plain-text email |
 | `app/ledger` | Read models for reports and dashboard |
-| `app/web` | Dashboard API |
+| `app/web` | Dashboard API, incl. key-protected email settings |
 | `web/` | React + Vite + TypeScript dashboard (three views) |
 
 ## Guardrails

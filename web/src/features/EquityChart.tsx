@@ -56,8 +56,8 @@ export function EquityChart({ points, baseline, markers = [], onMarker, height =
         <ComposedChart data={data} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={`${idPrefix}-wash`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--c-1)" stopOpacity={0.16} />
-              <stop offset="100%" stopColor="var(--c-1)" stopOpacity={0.01} />
+              <stop offset="0%" stopColor="var(--c-1)" stopOpacity={0.14} />
+              <stop offset="100%" stopColor="var(--c-1)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--c-grid)" strokeWidth={1} />
@@ -79,7 +79,7 @@ export function EquityChart({ points, baseline, markers = [], onMarker, height =
               const p = payload[0].payload as (typeof data)[number];
               const here = placed.filter((m) => m.i === p.i);
               return (
-                <div className="rounded-ctl border border-line bg-surface px-3 py-2 text-xs shadow-pop">
+                <div className="rounded-ctl border border-line bg-surface/95 px-3 py-2 text-xs shadow-pop backdrop-blur">
                   <div className="text-muted">{fmtDateTime(p.t, tz)}</div>
                   <div className="mt-0.5 tnum text-sm font-semibold">{money(p.equity)}</div>
                   <div className="tnum text-muted">{sMoney(p.equity - baseline)} vs {baselineLabel.toLowerCase()}</div>
@@ -134,6 +134,24 @@ export function MarkerLegend() {
       <span className="inline-flex items-center gap-1.5"><svg width="12" height="12" aria-hidden><path d="M6 1 L11 10 L1 10 Z" fill="var(--c-3)" /></svg>Buy</span>
       <span className="inline-flex items-center gap-1.5"><svg width="12" height="12" aria-hidden><path d="M6 11 L11 2 L1 2 Z" fill="var(--c-2)" /></svg>Sell</span>
       <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-[1.5px] border-dashed border-subtle" aria-hidden />$100,000 start</span>
+    </div>
+  );
+}
+
+/** Calm placeholder shown before there is a line to draw: a dashed baseline and one sentence. */
+export function EmptyChart({ height = 280, title, body }: { height?: number; title: string; body?: string }) {
+  return (
+    <div style={{ height }} className="relative mx-3 overflow-hidden rounded-ctl sm:mx-3">
+      <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
+        {[0.2, 0.4, 0.6, 0.8].map((y) => <line key={y} x1="0" x2="100%" y1={`${y * 100}%`} y2={`${y * 100}%`} stroke="var(--c-grid)" strokeWidth="1" />)}
+        <line x1="0" x2="100%" y1="60%" y2="60%" stroke="var(--c-ref)" strokeWidth="1.5" strokeDasharray="6 4" opacity="0.6" />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center px-6">
+        <div className="max-w-xs rounded-card border border-line bg-surface/90 px-5 py-4 text-center shadow-raised backdrop-blur">
+          <p className="text-sm font-semibold">{title}</p>
+          {body && <p className="mt-1 text-sm text-muted">{body}</p>}
+        </div>
+      </div>
     </div>
   );
 }

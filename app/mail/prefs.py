@@ -1,0 +1,65 @@
+"""Email settings the owner can change from the dashboard (key-protected).
+
+Stored in the kv table so a change takes effect on the next send without a redeploy. Only non-secret values live
+here; the mailbox address and app password stay in environment variables (G2). Sending is OFF until the owner turns
+it on, and mail only ever goes to the approved recipients.
+"""
+from __future__ import annotations
+
+import re
+
+from ..config import settings
+from ..db import kv_get, kv_set, log_event, utcnow
+
+KEY = "mail_settings"
+EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+MAX_RECIPIENTS = 10
+
+
+def get() -> dict:
+    s = settings()
+    stored = kv_get(KEY) or {}
+    return {
+        "sending_enabled": bool(stored.get("sending_enabled", s.mail_send_enabled)),
+        "recipients": list(stored.get("recipients", sorted(s.mail_allowed_recipients))),
+        "updated_at": stored.get("updated_at"),
+    }
+
+
+def update(sending_enabled: bool | None = None, recipients: list[str] | None = None) -> dict:
+    cur = get()
+    if recipients is not None:
+        clean, seen = [], set()
+        for r in recipients:
+            a = (r or "").strip().lower()
+            if not EMAIL.match(a):
+                raise ValueError(f"Not a valid email address: {r!r}")
+            if a not in seen:
+                seen.add(a)
+                clean.append(a)
+        if len(clean) > MAX_RECIPIENTS:
+            raise ValueError(f"At most {MAX_RECIPIENTS} recipients")
+        cur["recipients"] = clean
+    if sending_enabled is not None:
+        cur["sending_enabled"] = bool(sending_enabled)
+    cur["updated_at"] = utcnow().isoformat()
+    kv_set(KEY, cur)
+    log_event("rule_change", f"Email settings changed from the dashboard: sending "
+                             f"{'ON' if cur['sending_enabled'] else 'OFF'}, {len(cur['recipients'])} approved recipient(s)")
+    return cur
+
+
+def can_send_to(addr: str) -> tuple[bool, str]:
+    p = get()
+    if not p["sending_enabled"]:
+        return False, "sending is switched off"
+    if (addr or "").strip().lower() not in p["recipients"]:
+        return False, "recipient is not on the approved list"
+    return True, ""
+
+
+def mask(addr: str | None) -> str | None:
+    if not addr or "@" not in addr:
+        return addr
+    user, dom = addr.split("@", 1)
+    return f"{user[0]}{'*' * max(len(user) - 1, 3)}@{dom}"

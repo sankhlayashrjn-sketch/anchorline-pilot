@@ -1,6 +1,29 @@
 # Anchorline Capital — Pilot Dashboard Design
 
-## Direction: "Quiet ledger"
+## Direction: "Quiet ledger", refined (Dec 2026 redesign)
+Calm, money-first, Mercury/Stripe/Linear-level polish. Each view answers "where do we stand?" in five
+seconds: page title + pilot-phase chip ("Starts Mon 14 Dec", "Day 2 of 5") + freshness, then one hero
+number, then detail on demand. Depth comes from hairlines and a soft ambient shadow (`--shadow-card`,
+`--shadow-raised`, `--shadow-pop`; dark mode uses an inset top highlight), never gradients.
+Motion is short (150–260 ms, ease-out), only for entry, tabs, sheets, dialogs and toasts, and is off
+under `prefers-reduced-motion`.
+
+### Journey
+- Navigation: Overview · Family · Summary in the top bar, Settings as a gear on the right. On phones a
+  fixed bottom tab bar (44px+ targets, safe-area padding) replaces the top nav.
+- Overview (Karthik): hero card (value, deltas, equity chart, KPI strip incl. a Guardrails tile that
+  jumps to Risk) → Trades (table on desktop, tappable list on phone, CSV export) → one tabbed details
+  area (Risk · Activity · Rules & inbox · Source trust · Costs, deep-linked with `?tab=`).
+- Family: value + chart + 3 facts, plain-language week, contributions; "illustrative" stated up top.
+- Summary: one card, four tiles, short narrative, prints on one A4 page.
+- Settings (`/settings`): email only. Read-only mailbox status, sending switch (off by default; copy
+  says nothing is emailed while off), recipient list. Editing is locked until the admin key is entered
+  (sessionStorage only, Lock button). Turning sending on or adding a recipient opens a confirmation
+  that lists exactly who will receive email. Toasts for success/error.
+- Empty states: every list explains what will appear and when (pilot starts Mon 14 Dec); the chart
+  shows a dashed baseline with one sentence instead of a blank box.
+
+## Original direction notes
 A calm, premium, money-first interface. The portfolio is the hero; everything else is progressive
 disclosure (drawers, dialogs, hover cards). Neutral slate surfaces, one indigo accent for interaction,
 semantic green/red reserved for money direction and always paired with a sign and ▲/▼ icon.
@@ -40,7 +63,7 @@ Chart series (dataviz reference palette, validated with `validate_palette.js --p
 Light orange/aqua are < 3:1 on white → relief: shapes (▲ buy / ▼ sell), legends, tooltips and table views.
 
 ## Type scale (Inter Variable, tabular-nums on every money column)
-11 / 12 / 13 / 14 (body) / 16 / 18 / 22 / 28 / 48 (hero). Weights 400, 500, 600. Labels are sentence case.
+11 / 12 / 13 / 14 (body) / 16 / 18 / 22 / 28 / 36 / 52 (hero; 40 on phones). Hero numbers use -0.025em tracking. Weights 400, 500, 600. Labels are sentence case.
 
 ## Spacing & radii
 8-pt grid (4px half-step for tight inline gaps). Card padding 16 (mobile) / 24 (desktop); section gap 24.
@@ -54,13 +77,16 @@ Radii: controls 8px, cards 12px, pills full. Shadows: hairline border + 1px soft
 - Single y-axis only; tooltips + tables give the accessible view.
 
 ## Component inventory
-AppShell (header: brand, role switcher, timezone IST/ET, market countdown, theme toggle,
-last-updated) · AlertBanner · Card / Section header · Button / IconButton · Badge (status, tier) ·
+AppShell (header: brand, nav, timezone IST/ET, market countdown, theme toggle, settings gear;
+phone bottom tab bar) · PageHeader (title, pilot chip, last-updated, refresh) · Tabs · Switch ·
+Toast · ProgressBar · StatusDot · EmptyChart · AlertBanner · Card / Section header · Button / IconButton · Badge (status, tier) ·
 Delta (sign + ▲/▼ + colour) · Money · ProgressRing · Meter (guardrail gauge) · Sparkline · Skeleton ·
 EmptyState / ErrorState (retry) · Sheet (trade drawer) · Dialog (explain day) ·
 DataTable (sort, filter, search, CSV) · Timeline.
+(ProgressRing was replaced by ProgressBar.)
 
 ## Views
 - `/` Karthik — full operator picture.
 - `/family/demo` — illustrative client family, plain language, no guardrail jargon.
 - `/summary` — Mr Anand one-screen brief, prints on one A4 page.
+- `/settings` — email settings (key-locked editing).

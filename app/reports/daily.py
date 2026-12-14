@@ -147,15 +147,28 @@ def build(b, report_date: date | None = None) -> dict:
 
 
 def send_daily(b, report_key: str) -> dict:
-    from ..mail.client import send
-    s = settings()
+    from ..mail import prefs
+    from ..mail.client import SendingBlocked, send
     r = build(b)
-    status = "sent"
-    try:
-        send(s.report_to, r["subject"], r["text"], r["html"])
-    except Exception as e:
-        status = f"failed: {type(e).__name__}"
-        log_event("error", f"Daily report email failed: {type(e).__name__}", level="error")
+    p = prefs.get()
+    sent, problems = 0, []
+    if not p["sending_enabled"]:
+        problems.append("sending is switched off in Settings")
+    elif not p["recipients"]:
+        problems.append("no approved recipients in Settings")
+    else:
+        for to in p["recipients"]:
+            try:
+                send(to, r["subject"], r["text"], r["html"])
+                sent += 1
+            except SendingBlocked as e:
+                problems.append(str(e))
+            except Exception as e:
+                problems.append(type(e).__name__)
+                log_event("error", f"Daily report email failed: {type(e).__name__}", level="error")
+    status = "sent" if sent else f"saved, not emailed ({'; '.join(problems)})"
+    if not sent:
+        log_event("report", f"Daily report saved (not emailed: {'; '.join(problems)}): {r['subject']}")
     with engine().begin() as c:
         if not c.execute(select(reports.c.id).where(reports.c.report_key == report_key)).first():
             c.execute(insert(reports).values(report_key=report_key, subject=r["subject"], sent_at=utcnow(),

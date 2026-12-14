@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Receipt } from "lucide-react";
 import type { Costs } from "../types";
 import { fmtPlainDate, money } from "../lib/format";
 import { Card, CardHeader, EmptyState } from "../components/ui";
@@ -15,16 +16,16 @@ export function CostPanel({ c, completed }: { c: Costs; completed: number }) {
   return (
     <Card aria-labelledby="cost-title">
       <CardHeader id="cost-title" title="Running cost" desc="What the agent costs to run" />
-      <dl className="grid grid-cols-3 gap-4 px-4 pt-4 sm:px-6">
+      <dl className="grid grid-cols-3 gap-4 px-4 pt-5 sm:px-6">
         <div><dt className="text-xs text-muted">Cumulative</dt><dd className="mt-1 tnum text-xl font-semibold">{money(c.cumulative)}</dd></div>
         <div><dt className="text-xs text-muted">Today</dt><dd className="mt-1 tnum text-xl font-semibold">{today ? money(today.total) : "—"}</dd><dd className="text-xs text-muted tnum">cap {money(c.daily_cap)}</dd></div>
         <div><dt className="text-xs text-muted">Per completed trade</dt><dd className="mt-1 tnum text-xl font-semibold">{c.cost_per_trade == null ? "—" : money(c.cost_per_trade)}</dd><dd className="text-xs text-muted tnum">{completed} trades</dd></div>
       </dl>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-muted sm:px-6">
+      {c.days.length > 0 && <div className="mt-5 flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-muted sm:px-6">
         {SERIES.map((s) => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} aria-hidden />{s.label}</span>)}
         <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-[1.5px] border-dashed border-subtle" aria-hidden />Daily cap</span>
-      </div>
-      {c.days.length === 0 ? <EmptyState title="No costs yet" body="Costs start accruing when the pilot runs." /> : (
+      </div>}
+      {c.days.length === 0 ? <EmptyState icon={Receipt} title="No costs yet" body="LLM, data and hosting costs are tracked per day once the agent starts running." /> : (
         <div className="h-[200px] px-1 pb-3 pt-2 sm:px-3" role="img" aria-label={`Daily cost bar chart. ${c.days.map((d) => `${fmtPlainDate(d.date)} ${money(d.total)}`).join("; ")}`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} barCategoryGap="30%">
@@ -36,7 +37,7 @@ export function CostPanel({ c, completed }: { c: Costs; completed: number }) {
                   if (!active || !payload?.length) return null;
                   const d = payload[0].payload as (typeof data)[number];
                   return (
-                    <div className="rounded-ctl border border-line bg-surface px-3 py-2 text-xs shadow-pop">
+                    <div className="rounded-ctl border border-line bg-surface/95 px-3 py-2 text-xs shadow-pop backdrop-blur">
                       <div className="font-medium">{fmtPlainDate(d.date)}</div>
                       {SERIES.map((s) => <div key={s.key} className="mt-0.5 flex items-center gap-2 tnum"><span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}<span className="ml-auto pl-4">{money(d[s.key])}</span></div>)}
                       <div className="mt-1 flex border-t border-line pt-1 font-semibold tnum">Total<span className="ml-auto pl-4">{money(d.total)}</span></div>

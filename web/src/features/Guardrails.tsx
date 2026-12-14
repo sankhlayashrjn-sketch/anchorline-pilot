@@ -1,5 +1,5 @@
 import * as TT from "@radix-ui/react-tooltip";
-import { Info, Power } from "lucide-react";
+import { Info, Power, Wallet } from "lucide-react";
 import type { Gauge, Guardrails as G } from "../types";
 import { fmtPlainDate, money, sMoney, sPct } from "../lib/format";
 import { cn } from "../lib/utils";
@@ -20,8 +20,8 @@ function GaugeRow({ g }: { g: Gauge }) {
         <span className="inline-flex items-center gap-1.5 text-sm font-medium">
           {g.label}
           <TT.Root delayDuration={150}>
-            <TT.Trigger asChild><button className="rounded text-subtle hover:text-ink" aria-label={`About ${g.label}`}><Info className="h-3.5 w-3.5" /></button></TT.Trigger>
-            <TT.Portal><TT.Content sideOffset={6} className="anim-pop z-50 max-w-xs rounded-ctl border border-line bg-surface px-3 py-2 text-xs shadow-pop">{g.help}</TT.Content></TT.Portal>
+            <TT.Trigger asChild><button className="-m-1.5 grid h-7 w-7 place-items-center rounded text-subtle hover:text-ink" aria-label={`About ${g.label}`}><Info className="h-3.5 w-3.5" /></button></TT.Trigger>
+            <TT.Portal><TT.Content sideOffset={6} className="anim-pop z-50 max-w-xs rounded-ctl border border-line bg-surface px-3 py-2 text-xs leading-relaxed shadow-pop">{g.help}</TT.Content></TT.Portal>
           </TT.Root>
         </span>
         <span className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export function GuardrailPanel({ g, onTrade }: { g: G; onTrade: (id: number) => 
         <h3 className="text-sm font-semibold">Holding deadlines</h3>
         <p className="text-xs text-muted">Every position must be sold within its trading-day limit</p>
         {g.positions.length === 0 ? (
-          <EmptyState className="py-6" title="No open positions" body="Everything is in cash right now." />
+          <EmptyState className="py-8" icon={Wallet} title="No open positions" body="Everything is in cash right now." />
         ) : (
           <ul className="mt-3 space-y-2">
             {g.positions.map((p) => {

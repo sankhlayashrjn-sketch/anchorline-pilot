@@ -1,28 +1,39 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation, Link } from "react-router-dom";
+import { Compass } from "lucide-react";
 import { Header } from "./components/Header";
+import { ToastProvider } from "./components/Toast";
 import KarthikPage from "./pages/KarthikPage";
 import FamilyPage from "./pages/FamilyPage";
 import SummaryPage from "./pages/SummaryPage";
-import { EmptyState } from "./components/ui";
+import SettingsPage from "./pages/SettingsPage";
+import { Card, EmptyState } from "./components/ui";
+
+const TITLES: Record<string, string> = { "/": "Overview", "/family/demo": "Family", "/summary": "Summary", "/settings": "Settings" };
 
 export default function App() {
   const loc = useLocation();
 
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title = `${TITLES[loc.pathname] ?? "Not found"} · Anchorline Pilot`;
+  }, [loc.pathname]);
 
   return (
-    <div className="min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
-      <Header />
-      <main id="main" className="print-page mx-auto max-w-[1320px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
-        <Routes>
-          <Route path="/" element={<KarthikPage />} />
-          <Route path="/family/demo" element={<FamilyPage />} />
-          <Route path="/summary" element={<SummaryPage />} />
-          <Route path="*" element={<EmptyState title="Page not found" body={<Link className="text-accent underline" to="/">Back to the dashboard</Link>} />} />
-        </Routes>
-      </main>
-    </div>
+    <ToastProvider>
+      <div className="min-h-screen">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">Skip to content</a>
+        <Header />
+        <main id="main" className="print-page mx-auto max-w-[1200px] px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-20">
+          <Routes>
+            <Route path="/" element={<KarthikPage />} />
+            <Route path="/family/demo" element={<FamilyPage />} />
+            <Route path="/summary" element={<SummaryPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Card className="mx-auto max-w-lg"><EmptyState icon={Compass} title="Page not found" body={<Link className="font-medium text-accent hover:underline" to="/">Back to the overview</Link>} /></Card>} />
+          </Routes>
+        </main>
+      </div>
+    </ToastProvider>
   );
 }

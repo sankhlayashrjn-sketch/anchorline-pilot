@@ -107,3 +107,15 @@ export interface Summary {
 }
 
 export interface DayExplain { date: string; items: ActivityItem[]; proposals: { ticker: string; status: string; combined_confidence: number; reason: string; reject_reasons: string[]; news_url: string }[] }
+
+// ---- Settings (email) — GET /api/settings, PUT /api/settings/mail ----
+export interface MailSettings {
+  mailbox: string | null;          // always masked
+  mailbox_connected: boolean;
+  sending_enabled: boolean;
+  recipients: string[];            // masked unless unlocked
+  recipients_masked: boolean;
+  assessor: string;
+}
+export interface SettingsResponse { mail: MailSettings; unlocked: boolean; updated_at: string | null }
+export interface MailUpdate { sending_enabled?: boolean; recipients?: string[] }
