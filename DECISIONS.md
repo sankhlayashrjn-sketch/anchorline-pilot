@@ -100,3 +100,9 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   than what is left is skipped; the usual minimum position size is waived under a budget; every other guardrail
   still applies. Stored in `kv` (`test_cap`), checked in sizing and again in the final pre-order check.
 - **Paused recipients**: an approved address can be paused in Settings; it gets no email until resumed.
+- **Timer moved to Neon (14 Dec 2026)**: GitHub's 5-minute schedule ran only about once every few hours, and
+  Vercel's Hobby plan allows only daily crons. A tiny Neon Function (`deploy/neon-timer/index.mjs`, slug
+  `pilottimer`) now calls `/api/tick` every 5 min, 07:00–16:55 ET on weekdays, and every 30 min at other times
+  (for the assessor inbox). Its key is a dedicated random token stored only in the database (`kv.timer_token`),
+  so no secret sits in code, Neon config or chat. GitHub and the Vercel crons remain as backups; the advisory
+  lock means overlapping ticks are harmless.
