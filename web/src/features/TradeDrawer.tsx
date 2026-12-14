@@ -102,7 +102,7 @@ export function TradeDrawer({ trade, open, onOpenChange }: { trade: Trade | null
               <Row k="Exit"><span className="tnum">{price(t.exit_price)}</span> {t.exit_at && <span className="text-muted">· {fmtDateTime(t.exit_at, tz)}</span>}</Row>
               <Row k="Stop price"><span className="tnum">{price(t.stop_price)}</span></Row>
               <Row k="Position size at entry"><span className="tnum">{pct(t.position_pct_at_entry)}</span>{t.entry_price && <span className="text-muted"> · {money(t.entry_price * t.qty)}</span>}</Row>
-              <Row k="Held / deadline"><span className="tnum">{t.hold_days} trading day(s)</span> <span className="text-muted">· sell by {fmtPlainDate(t.deadline)}</span></Row>
+              <Row k="Held / deadline"><span className="tnum">{t.status === "pending" ? "Order placed" : t.status === "closed" ? `Held ${t.hold_days} trading day${t.hold_days === 1 ? "" : "s"}` : `Day ${t.hold_days} (bought day = day 1)`}</span> <span className="text-muted">· sell by {fmtPlainDate(t.deadline)}</span></Row>
               <Row k="Entry order"><code className="break-all text-xs">{t.entry_order_id ?? "—"}</code></Row>
               <Row k="Client order ID"><code className="break-all text-xs">{t.entry_client_order_id ?? "—"}</code></Row>
               <Row k="Stop order"><code className="break-all text-xs">{t.stop_order_id ?? "—"}</code></Row>

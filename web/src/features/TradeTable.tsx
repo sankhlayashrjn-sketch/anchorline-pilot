@@ -13,7 +13,7 @@ const COLS: { key: Key; label: string; num?: boolean }[] = [
   { key: "exit_price", label: "Exit", num: true },
   { key: "pnl", label: "P/L", num: true },
   { key: "return_pct", label: "Return", num: true },
-  { key: "hold_days", label: "Hold", num: true },
+  { key: "hold_days", label: "Day", num: true },
   { key: "status", label: "Status" },
 ];
 
@@ -154,7 +154,7 @@ export function TradeTable({ trades, onOpen }: { trades: Trade[]; onOpen: (id: n
                         <td className="px-3 text-right tnum">{price(t.exit_price)}</td>
                         <td className="px-3 text-right"><Delta value={t.pnl} text={sMoney(t.pnl)} /></td>
                         <td className="px-3 text-right"><Delta value={t.return_pct} text={sPct(t.return_pct)} /></td>
-                        <td className="px-3 text-right tnum text-muted">{t.hold_days}d</td>
+                        <td className="px-3 text-right tnum text-muted">{t.status === "pending" ? "-" : `Day ${t.hold_days}`}</td>
                         <td className="whitespace-nowrap py-3 pl-3 pr-6"><StatusBadge t={t} /></td>
                       </tr>
                     ))}

@@ -72,7 +72,7 @@ export function GuardrailPanel({ g, onTrade }: { g: G; onTrade: (id: number) => 
                         ))}
                       </span>
                       <span className="mt-1 block text-xs text-muted">
-                        {p.days_left <= 0 ? "Sell today" : `${p.days_left} trading day${p.days_left === 1 ? "" : "s"} left`} · by {fmtPlainDate(p.deadline)}
+                        {p.days_held > 0 ? `Day ${p.days_held} · ` : "Bought today · "}{p.days_left <= 0 ? "sell by today's close" : `${p.days_left} more trading day${p.days_left === 1 ? "" : "s"}`} · by {fmtPlainDate(p.deadline)}
                       </span>
                     </span>
                     <span className="text-right text-xs">

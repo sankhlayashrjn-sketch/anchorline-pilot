@@ -126,7 +126,7 @@ def build_dashboard() -> dict:
             markers.append({"t": t["entry_at"], "trade_id": t["id"], "side": "buy", "ticker": t["ticker"], "price": t["entry_price"]})
         if t["exit_at"]:
             markers.append({"t": t["exit_at"], "trade_id": t["id"], "side": "sell", "ticker": t["ticker"], "price": t["exit_price"]})
-    open_trades = {t["ticker"]: t for t in trades_json if t["status"] in ("open", "closing")}
+    open_trades = {t["ticker"]: t for t in trades_json if t["status"] in ("pending", "open", "closing")}
     from ..broker.calendar import trading_days
     cal = [date.fromisoformat(x["date"]) for x in (kv_get("calendar", []) or [])]
     positions = []
