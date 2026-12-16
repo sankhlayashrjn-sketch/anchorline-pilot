@@ -35,7 +35,7 @@ def test_genuine_change_applied_and_confirmed(fresh_db):
     assert p["max_position_pct"] == 5.0 and p["stop_loss_pct"] == 3.0
     assert p["entry_position_pct"] <= p["max_position_pct"]
     assert R.active()["version"] == v0 + 1
-    assert sent and sent[-1]["to"] == ASSESSOR and "applied" in sent[-1]["text"]
+    assert sent and sent[-1]["to"] == ASSESSOR and "10% -> 5%" in sent[-1]["text"] and "3%" in sent[-1]["text"]
 
 
 def test_spoofed_from_failing_auth_is_ignored(fresh_db):
@@ -227,6 +227,7 @@ def test_email_cannot_change_system_design(fresh_db, monkeypatch):
         "changes": {"max_position_pct": 6.0, "disabled_sources": ["sec_edgar"]}, "close_all": False,
         "close_tickers": ["ABC"], "unsupported": ["system design: switch the AI model"], "ambiguous": False,
         "interpretation": "", "parser": "llm"})
+    monkeypatch.setattr(Hd, "_held", lambda t: set(t))                    # pretend ABC is held
     res = handle_message(mk(body="Max 6% per stock, stop reading SEC filings, use another AI model, sell ABC.", mid="<scope@x>"))
     p = R.params()
     assert p["max_position_pct"] == 6.0                                   # trading threshold: applied
@@ -259,3 +260,48 @@ def test_folded_subject_does_not_break_reply(monkeypatch):
     client.send("a@example.com", "Re: Report | 2 bought, 0\r\n sold, 2 open", "body")
     assert "\n" not in sent["subject"] and "\r" not in sent["subject"]
     assert sent["subject"] == "Re: Report | 2 bought, 0 sold, 2 open"
+
+
+def _facts(**kw):
+    f = {"name": "Yash", "unclear": False, "changes": [], "closes": [], "close_all": False, "adjusted": [], "refused": [],
+         "ambiguous": False, "interpretation": "", "rules_now": "The rules in force now: at most 6% in one stock."}
+    f.update(kw)
+    return f
+
+
+def test_reply_reads_like_a_person_and_hides_rule_codes():
+    from app.mail import reply as RP
+    ch = RP.describe_changes({"max_position_pct": 6.0, "stop_loss_pct": 4.0, "excluded_sectors": ["energy"]},
+                             {"max_position_pct": 10.0, "stop_loss_pct": 5.0, "excluded_sectors": []})
+    txt = RP.template(_facts(changes=ch, closes=[{"ticker": "BKR", "held": False}], refused=["system design: change the news sources"]))
+    assert txt.startswith("Hi Yash,") and "10% -> 6%" in txt and "5% -> 4%" in txt and "energy" in txt
+    assert "BKR: I'm not holding it right now" in txt and "What I didn't do" in txt
+    assert "max_position_pct" not in txt and "excluded_sectors" not in txt and txt.rstrip().endswith("Anchorline Pilot")
+
+
+def test_unclear_email_gets_one_simple_question():
+    from app.mail import reply as RP
+    txt = RP.template(_facts(unclear=True))
+    assert "couldn't tell which rule" in txt and "for example" in txt and "->" not in txt
+
+
+def test_model_wording_is_checked_before_sending(monkeypatch):
+    from app.mail import reply as RP
+    f = _facts(changes=[{"what": "the stop-loss", "before": "5%", "after": "4%"}])
+    good = "Hi Yash, thanks. I've moved the stop-loss from 5% to 4%, so I'll sell a stock sooner if it drops. " \
+           "The rules now: at most 6% in one stock. Reply here if you'd like anything different.\n\nAnchorline Pilot"
+    assert RP._ok(good, f)
+    assert not RP._ok(good.replace("4%", "5%"), f)                       # must state the new value
+    assert not RP._ok(good + " see http://evil.example", f)              # no links
+    assert not RP._ok(good.replace("stop-loss", "stop_loss_pct"), f)     # no rule codes leaking
+    assert not RP._ok("too short", f)
+    # model down -> plain template, never an error
+    import app.analysis.llm as L
+    monkeypatch.setattr(L, "_generate", lambda *a, **k: (_ for _ in ()).throw(L.LLMUnavailable("down")))
+    assert RP.compose(f).startswith("Hi Yash,")
+
+
+def test_sender_name_only_when_given():
+    from app.mail.reply import first_name
+    assert first_name("Yash Sankhla", "y@x.com") == "Yash"
+    assert first_name("", "squad_1@pg27.mesaschool.co") == "" and first_name("squad_1", "a@b.c") == ""

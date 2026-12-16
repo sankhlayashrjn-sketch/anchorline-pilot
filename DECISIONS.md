@@ -129,3 +129,9 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   pause/resume; the fallback parser missed several common phrasings. Result: 36/36 on both parsers, plus a
   5,000-case fuzz test of rule changes in the unit suite. Rule version numbers were removed from the dashboard,
   replies and report (owner request).
+- **Human-sounding email replies (16 Dec 2026)**: replies to instruction emails are now written like a person who
+  read the email: a greeting by the sender's own name (never guessed), what was understood, each change as
+  "from X to Y" with what it means, anything not done and why, the rules now in force. The model writes the wording
+  from FACTS only (it never sees the email body, so an email cannot steer the reply, G22); the text is checked
+  (new values stated, no links, no rule codes) and a hand-written plain template is used if it fails or the
+  model is down. "Sell X" for a stock not held says so and queues nothing. Code: `app/mail/reply.py`.

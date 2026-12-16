@@ -26,6 +26,12 @@ def from_address(msg: Message) -> tuple[str, int]:
     return (addrs[0].lower().strip() if addrs else ""), len(addrs)
 
 
+def from_name(msg: Message) -> str:
+    """Display name on the first From address (may be empty)."""
+    names = getaddresses(msg.get_all("From", []))
+    return (names[0][0] or "").strip() if names else ""
+
+
 def auth_status(msg: Message) -> dict:
     """Reads Authentication-Results added by the receiving server (e.g. Gmail)."""
     res = " ".join(msg.get_all("Authentication-Results", []) or []).lower()

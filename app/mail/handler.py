@@ -10,7 +10,7 @@ from ..config import settings
 from ..db import emails, engine, kv_set, log_event, utcnow
 from ..risk import rules as R
 from . import client
-from .parse import body_text, fallback_rule_parse, from_address, is_verified_assessor, parse_bytes, received_at
+from .parse import body_text, fallback_rule_parse, from_address, from_name, is_verified_assessor, parse_bytes, received_at
 
 
 
@@ -50,10 +50,20 @@ def _reply(msg: Message, text: str) -> None:
 
 def status_snapshot() -> str:
     p = R.params()
-    return (f"Active rules: max {p['max_position_pct']}% per stock, "
-            f"cash floor {p['cash_floor_pct']}%, stop-loss {p['stop_loss_pct']}%, "
-            f"exit within {p['max_hold_days']} trading days, max {p['max_open_positions']} positions, "
-            f"trading {'enabled' if p['trading_enabled'] else 'paused'}.")
+    return (f"The rules in force now: at most {p['max_position_pct']:g}% in one stock, a {p['stop_loss_pct']:g}% stop-loss, "
+            f"{p['cash_floor_pct']:g}% always kept in cash, every position sold within {p['max_hold_days']} trading days, "
+            f"and new buying is {'on' if p['trading_enabled'] else 'paused'}.")
+
+
+def _held(tickers: list[str]) -> set[str]:
+    """Which of these tickers the pilot is actually holding (or has an order working for)."""
+    from ..db import trades
+    if not tickers:
+        return set()
+    want = {t.upper() for t in tickers}
+    with engine().begin() as c:
+        rows = c.execute(select(trades.c.ticker).where(trades.c.status.in_(["pending", "open", "closing"]))).all()
+    return {r[0] for r in rows} & want
 
 
 def _merge_exclusions(ch: dict, include_tickers: list[str], include_sectors: list[str]) -> None:
@@ -118,9 +128,13 @@ def handle_message(msg: Message) -> dict:
     refused = forbidden + [u for u in parsed["unsupported"] if u] + \
         [f"system design: '{k}' cannot be changed by email" for k in out_of_scope]
     close_tickers = parsed.get("close_tickers") or []
-    lines = [f"Hello Karthik,\n\nI received your email \"{subject}\"."]
+    before = R.params()
+    held = _held(close_tickers)
     action, classification = "logged", "assessor_message"
     eid = _store(msg, True, classification, "logged", "processing", body)
+    adjusted: list[str] = []
+    ambiguous_note = bool(parsed["ambiguous"])
+    unclear = False
     if accepted or parsed["close_all"] or close_tickers:
         classification = "condition_change"
         summary_bits = [f"{k} = {v}" for k, v in accepted.items()]
@@ -129,38 +143,33 @@ def handle_message(msg: Message) -> dict:
             kv_set("close_all_requested", {"email_id": eid, "at": utcnow().isoformat()})
         elif close_tickers:
             summary_bits.append(f"sell {', '.join(close_tickers)} at the next market opportunity (if held)")
-            kv_set("close_tickers_requested", {"tickers": close_tickers, "email_id": eid, "at": utcnow().isoformat()})
+            if held:
+                kv_set("close_tickers_requested", {"tickers": sorted(held), "email_id": eid, "at": utcnow().isoformat()})
         summary = "; ".join(summary_bits)
         new = R.apply_change(accepted, source=f"email from {sender}", summary=summary, email_id=eid,
                              email_subject=subject) if accepted else None
         action = "applied"
-        lines.append(f"I have applied this change: {summary}. "
-                     "It takes effect from the next decision the system makes.")
-        if parsed["ambiguous"]:
-            lines.append(f"Parts of the email were open to interpretation; I applied the more conservative reading "
-                         f"({parsed['interpretation']}). Please reply if you meant something different.")
-            action = "applied"
     elif parsed["ambiguous"] or (not accepted and not refused):
         classification = "unclear"
         action = "clarification_requested"
-        lines.append("I could not map it to a specific change of the pilot's conditions, so nothing has changed. "
-                     "Could you state the change precisely (for example: 'maximum 5% per stock' or "
-                     "'hold positions at most 2 trading days')?")
+        unclear = True
     if problems:
-        lines.append("Adjusted to stay within hard safety limits: " + "; ".join(problems) + ".")
-    if refused:
-        if action == "logged":
-            action = "refused"
-        lines.append("I did not act on the following. By email I can only change trading rules and thresholds or act "
-                     "on the positions held, never the system design, and the safety rules always apply (paper "
-                     "account only, stop-losses always on, no secrets shared, no margin/shorting): "
-                     + "; ".join(refused) + ".")
-    lines.append(status_snapshot())
-    lines.append("\nAnchorline Pilot (automated)")
+        adjusted = [str(x) for x in problems]
+    if refused and action == "logged":
+        action = "refused"
+    from . import reply as RP
+    facts = {
+        "name": RP.first_name(from_name(msg), sender), "unclear": unclear,
+        "changes": RP.describe_changes(accepted, before),
+        "closes": [{"ticker": t, "held": t in held} for t in close_tickers] if not parsed["close_all"] else [],
+        "close_all": bool(parsed["close_all"]), "adjusted": adjusted, "refused": refused,
+        "ambiguous": ambiguous_note and not unclear, "interpretation": parsed.get("interpretation") or "",
+        "rules_now": status_snapshot(),
+    }
     detail = f"{action}: accepted={accepted or {}}; close_all={parsed['close_all']}; close_tickers={close_tickers}; refused={refused}; problems={problems}; parser={parsed['parser']}"
     _set(eid, classification=classification, action=action, detail=detail)
     log_event("email", f"Assessor email '{subject[:80]}' -> {action}", data={"accepted": accepted, "refused": refused})
-    _reply(msg, "\n\n".join(lines))
+    _reply(msg, RP.compose(facts))
     return {"verified": True, "action": action, "accepted": accepted, "refused": refused, "id": eid}
 
 
