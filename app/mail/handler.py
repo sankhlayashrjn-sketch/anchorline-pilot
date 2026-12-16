@@ -137,15 +137,15 @@ def handle_message(msg: Message) -> dict:
     unclear = False
     if accepted or parsed["close_all"] or close_tickers:
         classification = "condition_change"
-        summary_bits = [f"{k} = {v}" for k, v in accepted.items()]
+        from . import reply as RP0
+        summary = RP0.summary_line(RP0.describe_changes(accepted, before),
+                                   [{"ticker": t, "held": t in held} for t in close_tickers] if not parsed["close_all"] else [],
+                                   bool(parsed["close_all"]))
         if parsed["close_all"]:
-            summary_bits.append("close all positions at the next market opportunity")
             kv_set("close_all_requested", {"email_id": eid, "at": utcnow().isoformat()})
         elif close_tickers:
-            summary_bits.append(f"sell {', '.join(close_tickers)} at the next market opportunity (if held)")
             if held:
                 kv_set("close_tickers_requested", {"tickers": sorted(held), "email_id": eid, "at": utcnow().isoformat()})
-        summary = "; ".join(summary_bits)
         new = R.apply_change(accepted, source=f"email from {sender}", summary=summary, email_id=eid,
                              email_subject=subject) if accepted else None
         action = "applied"
@@ -166,7 +166,14 @@ def handle_message(msg: Message) -> dict:
         "ambiguous": ambiguous_note and not unclear, "interpretation": parsed.get("interpretation") or "",
         "rules_now": status_snapshot(),
     }
-    detail = f"{action}: accepted={accepted or {}}; close_all={parsed['close_all']}; close_tickers={close_tickers}; refused={refused}; problems={problems}; parser={parsed['parser']}"
+    said = {"applied": "Applied", "refused": "Not done", "clarification_requested": "Asked for clarification",
+            "logged": "Logged"}[action]
+    detail = " ".join(x for x in [
+        f"{said}." if action != "applied" else "Applied.",
+        (RP.summary_line(facts["changes"], facts["closes"], facts["close_all"]) + ".") if (facts["changes"] or facts["closes"] or facts["close_all"]) else "",
+        ("Adjusted to stay within safety limits: " + "; ".join(adjusted) + ".") if adjusted else "",
+        ("Not done: " + "; ".join(refused) + ".") if refused else "",
+        "I couldn't tell which rule to change, so nothing changed." if unclear else ""] if x)
     _set(eid, classification=classification, action=action, detail=detail)
     log_event("email", f"Assessor email '{subject[:80]}' -> {action}", data={"accepted": accepted, "refused": refused})
     _reply(msg, RP.compose(facts))

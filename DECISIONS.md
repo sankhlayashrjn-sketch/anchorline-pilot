@@ -135,3 +135,10 @@ visible text mentions the ticker or company. Sites that block bots therefore can
   from FACTS only (it never sees the email body, so an email cannot steer the reply, G22); the text is checked
   (new values stated, no links, no rule codes) and a hand-written plain template is used if it fails or the
   model is down. "Sell X" for a stock not held says so and queues nothing. Code: `app/mail/reply.py`.
+- **Closing summary email + plain rule-change wording (16 Dec 2026)**: (1) After the US close (right after the
+  16:15 ET end-of-day run, once per day) the system emails a plain-language account of the day: result, what it
+  bought and sold and why, what it holds overnight with sell-by dates, what it screened and why ideas were
+  skipped, rule changes and instructions, learning, cost, tomorrow. Same gates as every email (sending on,
+  approved and unpaused recipients). (2) Rule changes are recorded in plain words everywhere (dashboard history,
+  inbox, activity log, reports): "Stop-loss: 5% -> 4%", not `stop_loss_pct = 4.0`. Code: `app/reports/closing.py`,
+  `app/mail/reply.py::summary_line`.

@@ -66,6 +66,19 @@ def first_name(display: str | None, addr: str) -> str:
     return n.capitalize() if n and n.lower() not in ("squad", "noreply", "info", "admin") else ""
 
 
+def summary_line(changes: list[dict], closes: list[dict], close_all: bool) -> str:
+    """One plain sentence for the dashboard, rule history and report: 'Stop-loss: 5% -> 4%; ...' (no code names)."""
+    bits = []
+    for c in changes:
+        what = re.sub(r"\s*\(.*?\)", "", c["what"]).strip()
+        bits.append(f"{what[0].upper() + what[1:]}: " + (f"{c['before']} -> " if c["before"] else "") + c["after"])
+    if close_all:
+        bits.append("selling everything held at the next chance")
+    for c in closes:
+        bits.append(f"selling {c['ticker']} at the next chance" if c["held"] else f"{c['ticker']} is not held, so nothing to sell")
+    return "; ".join(bits)
+
+
 # ---------------------------------------------------------------- fallback template
 
 def template(f: dict) -> str:

@@ -148,3 +148,28 @@ def test_secrets_scrubbed_from_outgoing(monkeypatch):
     s = settings()
     monkeypatch.setattr(s, "alpaca_secret", "SUPERSECRET123")
     assert "SUPERSECRET123" not in scrub("key is SUPERSECRET123")
+
+
+def test_closing_summary_is_plain_and_respects_send_gates(fresh_db, monkeypatch):
+    """After-close email: quiet day wording, human text, sent only to active recipients when sending is on."""
+    from datetime import date
+    from app.mail import prefs
+    from app.reports import closing
+
+    class B:
+        def account(self): return {"equity": "100000", "last_equity": "100000", "cash": "100000"}
+        def positions(self): return []
+
+    r = closing.build(B(), date(2026, 12, 16))
+    assert r["subject"].startswith("Anchorline Pilot | Close, Wed 16 Dec | $100,000") and "quiet day" in r["subject"]
+    assert "What I bought" in r["text"] and "Nothing today" in r["text"] and "all cash" in r["text"]
+    assert "max_position_pct" not in r["text"] and "paper" in r["text"].lower()
+    # sending off -> saved, nothing emailed
+    prefs.update(sending_enabled=False)
+    assert closing.send_closing(B(), date(2026, 12, 16))["status"].startswith("saved, not emailed")
+    assert fresh_db == []
+    # on, one active + one paused recipient -> exactly one email
+    prefs.update(sending_enabled=True, recipients=["a@example.com", "b@example.com"], paused=["b@example.com"])
+    monkeypatch.setattr(closing, "S", closing.S)
+    closing.send_closing(B(), date(2026, 12, 17))
+    assert [m["to"] for m in fresh_db] == ["a@example.com"]

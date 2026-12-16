@@ -23,7 +23,7 @@ export function RulesPanel({ rules }: { rules: Rules }) {
   return (
     <Card aria-labelledby="rules-title">
       <CardHeader id="rules-title" title="Active rules"
-        desc={a.email_subject ? <>Changed by email: <span className="text-ink">“{a.email_subject}”</span></> : a.summary}
+        desc={a.email_subject ? <>Changed by email: <span className="text-ink">{a.summary}</span></> : a.summary}
         right={<Segmented label="Rules view" value={tab} onChange={setTab} options={[{ value: "params", label: "Parameters" }, { value: "history", label: `History (${rules.history.length})` }]} />} />
       {tab === "params" ? (
         <div className="relative overflow-x-auto px-4 pb-4 pt-3 sm:px-6">

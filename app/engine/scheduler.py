@@ -124,6 +124,10 @@ def _tick() -> dict:
         if sch["eod_et"] <= hhmm < "20:00":
             if run_once(f"eod:{d}", "eod", lambda: eod(b)) is not None:
                 done.append("eod")
+            # After the close: a plain-language summary of the day (own run key, so it is sent once).
+            from ..reports.closing import send_closing
+            if run_once(f"closing:{d}", "report", lambda: send_closing(b, d), retry_on_error=False) is not None:
+                done.append("closing")
         if d == end and "16:30" <= hhmm < "20:00":
             run_once("final_report", "report", lambda: send_daily(b, "final_report"), retry_on_error=False)
         # 3) News: gather at scheduled times, then work the backlog within the time budget.
