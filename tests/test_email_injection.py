@@ -233,3 +233,29 @@ def test_email_cannot_change_system_design(fresh_db, monkeypatch):
     assert "sec_edgar" not in p.get("disabled_sources", [])               # news sources: refused
     assert any("disabled_sources" in r for r in res["refused"]) and any("AI model" in r for r in res["refused"])
     assert kv_get("close_tickers_requested")["tickers"] == ["ABC"]        # position in hand: queued to sell
+
+
+def test_folded_subject_does_not_break_reply(monkeypatch):
+    """A wrapped 'Subject:' header (line break inside) used to crash the reply with ValueError."""
+    import importlib
+    from app.mail import client, prefs
+    client = importlib.reload(client)      # conftest replaces client.send with a recorder; we want the real one
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, **k): pass
+        def login(self, *a): pass
+        def send_message(self, m): sent["subject"] = m["Subject"]
+
+    s = client.settings()
+    monkeypatch.setattr(s, "mail_user", "me@example.com", raising=False)
+    monkeypatch.setattr(s, "mail_password", "not-a-real-password", raising=False)
+    monkeypatch.setattr(prefs, "can_send_to", lambda to: (True, ""))
+    monkeypatch.setattr(client.smtplib, "SMTP_SSL", FakeSMTP)
+    monkeypatch.setattr(client.smtplib, "SMTP", FakeSMTP)
+    client.send("a@example.com", "Re: Report | 2 bought, 0\r\n sold, 2 open", "body")
+    assert "\n" not in sent["subject"] and "\r" not in sent["subject"]
+    assert sent["subject"] == "Re: Report | 2 bought, 0 sold, 2 open"

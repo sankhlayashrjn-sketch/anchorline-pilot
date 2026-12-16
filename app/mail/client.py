@@ -42,7 +42,7 @@ def send(to: str, subject: str, text: str, html: str | None = None, in_reply_to:
     msg = EmailMessage()
     msg["From"] = f"Anchorline Pilot <{s.mail_user}>"
     msg["To"] = to
-    msg["Subject"] = scrub(subject)
+    msg["Subject"] = " ".join(scrub(subject).split())   # no line breaks: a folded subject must not break the header
     msg["Message-ID"] = make_msgid(domain=s.mail_user.split("@")[-1])
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to

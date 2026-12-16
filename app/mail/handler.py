@@ -97,7 +97,7 @@ def handle_message(msg: Message) -> dict:
     if _seen(msg):
         return {"skipped": "duplicate"}
     body = body_text(msg)
-    subject = msg.get("Subject") or ""
+    subject = " ".join((msg.get("Subject") or "").split())    # unfold wrapped subjects
     from .prefs import instruction_senders
     verified, why = is_verified_assessor(msg, instruction_senders())
     sender = from_address(msg)[0]
